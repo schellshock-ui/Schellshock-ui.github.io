@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tampa Bay Fishing - Port 32</title>
+    
+    <!-- Leaflet CSS - MUST load first -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    
+    <style>
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+        }
+        
+        .header {
+            background: #1e293b;
+            padding: 12px 15px;
+            color: white;
+            border-bottom: 1px solid #334155;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+        
+        .header h1 { 
+            font-size: 16px; 
+            margin-bottom: 3px;
+        }
+        
+        .header p { 
+            font-size: 11px; 
+            opacity: 0.7; 
+        }
+        
+        .controls {
+            position: fixed;
+            top: 70px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 999;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        
+        .btn.active {
+            background: #10b981;
+            border-color: #059669;
+        }
+        
+        #map {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(30, 41, 59, 0.95);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 12px;
+            z-index: 9999;
+            text-align: center;
+        }
+        
+        .info-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(30, 41, 59, 0.98);
+            backdrop-filter: blur(10px);
+            color: white;
+            max-height: 50vh;
+            overflow-y: auto;
+            border-top: 2px solid #334155;
+            transform: translateY(calc(100% - 45px));
+            transition: transform 0.3s ease;
+            z-index: 1001;
+        }
+        
+        .info-panel.open {
+            transform: translateY(0);
+        }
+        
+        .panel-handle {
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            border-bottom: 1px solid #334155;
+        }
+        
+        .panel-handle::before {
+            content: '';
+            display: block;
+            width: 40px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 2px;
+            margin: 0 auto 10px;
+        }
+        
+        .panel-content {
+            padding: 15px;
+        }
+        
+        .section {
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.6;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .weather-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .weather-main {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .weather-icon { 
+            font-size: 40px; 
+            margin-right: 12px; 
+        }
+        
+        .temp { 
+            font-size: 32px; 
+            font-weight: 300; 
+        }
+        
+        .weather-desc { 
+            font-size: 12px; 
+            opacity: 0.8; 
+        }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .stat-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 11px;
+        }
+        
+        .stat-value { 
+            font-size: 16px; 
+            font-weight: 600; 
+            margin-top: 4px; 
+        }
+        
+        .spot-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+        
+        .spot-item:active {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .spot-name { 
+            font-weight: 600; 
+            font-size: 13px; 
+            margin-bottom: 5px; 
+        }
+        
+        .spot-info { 
+            font-size: 11px; 
+            opacity: 0.7; 
+            line-height: 1.5; 
+        }
+        
+        .legend {
+            position: fixed;
+            top: 140px;
+            right: 10px;
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 12px;
+            border-radius: 10px;
+            color: white;
+            z-index: 999;
+            font-size: 11px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+        }
+        
+        .legend-marker {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 2px solid white;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10b981;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            z-index: 2000;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">
+        <div style="font-size: 24px; margin-bottom: 10px;">🎣</div>
+        <div>Loading map...</div>
+    </div>
+
+    <div class="header">
+        <h1>🎣 Tampa Bay Fishing - Port 32</h1>
+        <p>Near Gandy Bridge • 25 spots • Tap markers for info</p>
+    </div>
+
+    <div class="controls">
+        <button class="btn" onclick="togglePanel()">📊 Info</button>
+        <button class="btn" onclick="toggleDepth()" id="depthBtn">🗺️ Depth</button>
+        <button class="btn" onclick="centerMap()">📍 Port 32</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div id="map"></div>
+
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-marker" style="background: #ef4444;"></div>
+            <span>Port 32</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker" style="background: #4ade80;"></div>
+            <span>Shallow</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker" style="background: #3b82f6;"></div>
+            <span>Inshore</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker" style="background: #8b5cf6;"></div>
+            <span>Nearshore</span>
+        </div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+        <div class="panel-handle" onclick="togglePanel()">
+            Swipe up for weather & spots
+        </div>
+        
+        <div class="panel-content">
+            <div class="section">
+                <div class="section-title">☀️ Current Conditions</div>
+                <div class="weather-card">
+                    <div class="weather-main">
+                        <div class="weather-icon">☀️</div>
+                        <div>
+                            <div class="temp">55°</div>
+                            <div class="weather-desc">Clear Skies</div>
+                        </div>
+                    </div>
+                    <div class="stat-grid">
+                        <div class="stat-box">
+                            <div>💨 Wind</div>
+                            <div class="stat-value">10 NNW</div>
+                        </div>
+                        <div class="stat-box">
+                            <div>🌊 Waves</div>
+                            <div class="stat-value">1-2 ft</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">⏰ Best Times Today</div>
+                <div style="background: rgba(251, 191, 36, 0.1); padding: 12px; border-radius: 8px; border: 1px solid rgba(251, 191, 36, 0.3); font-size: 12px;">
+                    <div style="display: flex; justify-content: space-between; margin: 6px 0;">
+                        <span>🌅 Dawn</span>
+                        <span style="font-weight: 600;">7:18 AM</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin: 6px 0;">
+                        <span>🌊 High Tide</span>
+                        <span style="font-weight: 600;">7:55 PM</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin: 6px 0;">
+                        <span>🌙 Dusk</span>
+                        <span style="font-weight: 600;">6:06 PM</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">🎣 Fishing Spots (25)</div>
+                <div id="spots"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS - MUST be at end of body -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    
+    <script>
+        const PORT_32 = [27.8789, -82.5744];
+        let map, depthZones = [];
+
+        const SPOTS = [
+            {name: "Port 32 Ramp", coords: [27.8789, -82.5744], depth: "0-8ft", fish: "Snook, Redfish, Trout", dist: 0.0, zone: "shallow"},
+            {name: "Gandy Bridge West", coords: [27.8767, -82.5769], depth: "8-20ft", fish: "Snook, Redfish, Sheepshead", dist: 0.3, zone: "inshore"},
+            {name: "Gandy Bridge East", coords: [27.8780, -82.5720], depth: "10-22ft", fish: "Snook, Snapper, Flounder", dist: 0.4, zone: "inshore"},
+            {name: "Bay Vista Park", coords: [27.8850, -82.5800], depth: "3-10ft", fish: "Redfish, Trout, Snook", dist: 1.2, zone: "shallow"},
+            {name: "Ben T. Davis Beach", coords: [27.8950, -82.5850], depth: "2-8ft", fish: "Redfish, Trout, Pompano", dist: 1.8, zone: "shallow"},
+            {name: "Howard Frankland S", coords: [27.9050, -82.5550], depth: "12-28ft", fish: "Grouper, Snapper, Snook", dist: 2.0, zone: "inshore"},
+            {name: "Howard Frankland N", coords: [27.9167, -82.5500], depth: "10-25ft", fish: "Snook, Redfish, Sheepshead", dist: 2.8, zone: "inshore"},
+            {name: "Picnic Island", coords: [27.8500, -82.5400], depth: "3-12ft", fish: "Trout, Redfish, Snook", dist: 3.5, zone: "shallow"},
+            {name: "Ballast Point Pier", coords: [27.8633, -82.4856], depth: "5-15ft", fish: "Snook, Redfish, Trout", dist: 4.2, zone: "shallow"},
+            {name: "Ballast Point Park", coords: [27.8600, -82.4900], depth: "4-12ft", fish: "Redfish, Trout, Flounder", dist: 4.5, zone: "shallow"},
+            {name: "Courtney Campbell E", coords: [27.9583, -82.5467], depth: "4-12ft", fish: "Trout, Redfish, Snook", dist: 5.8, zone: "shallow"},
+            {name: "Courtney Campbell W", coords: [27.9500, -82.5800], depth: "3-10ft", fish: "Redfish, Trout, Ladyfish", dist: 6.2, zone: "shallow"},
+            {name: "Weedon Island N", coords: [27.8400, -82.6200], depth: "2-8ft", fish: "Snook, Redfish, Trout", dist: 7.6, zone: "shallow"},
+            {name: "Weedon Island S", coords: [27.8300, -82.6150], depth: "3-10ft", fish: "Redfish, Snook, Flounder", dist: 8.2, zone: "shallow"},
+            {name: "Apollo Beach Flats", coords: [27.7700, -82.4100], depth: "2-8ft", fish: "Redfish, Trout, Snook", dist: 11.2, zone: "shallow"},
+            {name: "E.G. Simmons Park", coords: [27.7350, -82.4800], depth: "3-10ft", fish: "Redfish, Trout, Flounder", dist: 12.5, zone: "shallow"},
+            {name: "Johns Pass", coords: [27.7950, -82.7720], depth: "10-25ft", fish: "Snook, Tarpon, Mackerel", dist: 14.2, zone: "nearshore"},
+            {name: "Little Manatee", coords: [27.6600, -82.5500], depth: "5-15ft", fish: "Snook, Redfish, Tarpon", dist: 18.3, zone: "inshore"},
+            {name: "Skyway Bridge", coords: [27.6200, -82.6550], depth: "20-40ft", fish: "Snook, Tarpon, Grouper", dist: 18.5, zone: "nearshore"},
+            {name: "Beer Can Island", coords: [27.6380, -82.7620], depth: "3-12ft", fish: "Snook, Redfish, Trout", dist: 20.8, zone: "shallow"},
+            {name: "Passage Key", coords: [27.5733, -82.7656], depth: "4-15ft", fish: "Snook, Redfish, Mackerel", dist: 25.1, zone: "shallow"},
+            {name: "Egmont Key", coords: [27.5986, -82.7628], depth: "5-25ft", fish: "Snook, Tarpon, Redfish", dist: 24.3, zone: "nearshore"},
+            {name: "Fort De Soto", coords: [27.6230, -82.7280], depth: "4-18ft", fish: "Snook, Redfish, Trout", dist: 26.5, zone: "shallow"},
+            {name: "Bunces Pass", coords: [27.6800, -82.7400], depth: "8-20ft", fish: "Snook, Permit, Tarpon", dist: 23.6, zone: "inshore"},
+            {name: "Mullet Key", coords: [27.6150, -82.7200], depth: "5-20ft", fish: "Redfish, Snook, Mackerel", dist: 22.8, zone: "inshore"}
+        ];
+
+        // Wait for Leaflet and DOM to be ready
+        function initMap() {
+            console.log('Initializing map...');
+            
+            if (typeof L === 'undefined') {
+                console.log('Leaflet not loaded, retrying...');
+                setTimeout(initMap, 200);
+                return;
+            }
+
+            try {
+                console.log('Creating map...');
+                
+                // Create map
+                map = L.map('map', {
+                    center: PORT_32,
+                    zoom: 12,
+                    zoomControl: true,
+                    attributionControl: false
+                });
+
+                console.log('Map created, adding tiles...');
+
+                // Add satellite tiles
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19
+                }).addTo(map);
+
+                console.log('Tiles added, adding markers...');
+
+                // Port 32 Marina
+                const marinaIcon = L.divIcon({
+                    html: '<div style="background: #ef4444; color: white; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.6);">⚓</div>',
+                    iconSize: [38, 38],
+                    className: ''
+                });
+                L.marker(PORT_32, {icon: marinaIcon}).addTo(map).bindPopup('<strong>⚓ Port 32 Marina</strong><br>Your Home Base');
+
+                // Add all fishing spots
+                const spotsList = document.getElementById('spots');
+                SPOTS.forEach(spot => {
+                    const color = spot.zone === 'shallow' ? '#4ade80' : spot.zone === 'inshore' ? '#3b82f6' : '#8b5cf6';
+                    
+                    const icon = L.divIcon({
+                        html: `<div style="background: ${color}; color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">🎣</div>`,
+                        iconSize: [30, 30],
+                        className: ''
+                    });
+                    
+                    const marker = L.marker(spot.coords, {icon: icon}).addTo(map);
+                    marker.bindPopup(`<strong>${spot.name}</strong><br>Depth: ${spot.depth}<br>Fish: ${spot.fish}<br>Distance: ${spot.dist} nm from Port 32`);
+
+                    const div = document.createElement('div');
+                    div.className = 'spot-item';
+                    div.innerHTML = `<div class="spot-name">🎣 ${spot.name}</div><div class="spot-info">${spot.depth} • ${spot.dist} nm<br>${spot.fish}</div>`;
+                    div.onclick = () => { 
+                        map.setView(spot.coords, 14); 
+                        marker.openPopup();
+                        document.getElementById('infoPanel').classList.remove('open');
+                    };
+                    spotsList.appendChild(div);
+                });
+
+                console.log('Map initialization complete!');
+                document.getElementById('loading').style.display = 'none';
+
+            } catch (error) {
+                console.error('Map error:', error);
+                document.getElementById('loading').innerHTML = '<div style="color: #ef4444;">Error loading map. Please refresh.</div>';
+            }
+        }
+
+        function togglePanel() {
+            document.getElementById('infoPanel').classList.toggle('open');
+        }
+
+        function toggleDepth() {
+            const btn = document.getElementById('depthBtn');
+            if (depthZones.length > 0) {
+                depthZones.forEach(z => map.removeLayer(z));
+                depthZones = [];
+                btn.classList.remove('active');
+            } else {
+                const zones = [
+                    {center: [27.88, -82.57], r: 800, color: '#4ade80'},
+                    {center: [27.87, -82.58], r: 600, color: '#3b82f6'},
+                    {center: [27.85, -82.60], r: 1000, color: '#8b5cf6'}
+                ];
+                zones.forEach(z => {
+                    const c = L.circle(z.center, {
+                        radius: z.r, 
+                        color: z.color, 
+                        fillColor: z.color, 
+                        fillOpacity: 0.2, 
+                        weight: 2
+                    }).addTo(map);
+                    depthZones.push(c);
+                });
+                btn.classList.add('active');
+            }
+        }
+
+        function centerMap() {
+            if (map) {
+                map.setView(PORT_32, 12);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2500);
+        }
+
+        // Start initialization when page loads
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initMap);
+        } else {
+            initMap();
+        }
+    </script>
+</body>
+</html>
