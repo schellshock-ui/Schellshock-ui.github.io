@@ -90,6 +90,21 @@ input[type=text]::placeholder{color:#4b4f80}
 .tried{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tried s{font-size:19px;color:var(--miss);background:#000;border:2px solid #4a1020;padding:0 6px}
 .note.sug{color:var(--chalk);display:flex;flex-direction:column;gap:10px;font-size:22px}
 .note.sug b{color:var(--led);font-weight:400}
+.namecard[hidden],#lbv[hidden],#board[hidden]{display:none!important}
+.namecard{position:fixed;inset:0;z-index:70;background:rgba(5,5,20,.88);display:flex;align-items:center;justify-content:center;padding:16px}
+.ncin{background:var(--panel);border:4px solid var(--cyan);box-shadow:7px 7px 0 var(--pink);padding:18px;display:flex;flex-direction:column;gap:12px;width:min(420px,100%)}
+.rbtn.lbb{background:var(--led);color:var(--ink);border-color:var(--led)}
+.rbtn.on{background:var(--cyan);color:var(--ink);border-color:var(--cyan)}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px}
+.lbh{margin:6px 0 0;font:10px var(--pixel);color:var(--cyan);font-weight:400}
+.lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lb li{display:grid;grid-template-columns:3ch 1fr auto auto;gap:10px;align-items:center;background:#000;border:2px solid var(--line);padding:8px 10px;font-size:21px}
+.lb li.hd{background:transparent;border:0;font:8px var(--pixel);color:var(--muted);padding:0 10px}
+.lb li.me{border-color:var(--led)}
+.lb .rk{font:11px var(--pixel);color:var(--muted)}.lb .nm{min-width:0;overflow-wrap:anywhere}.lb .nm small{display:block;font-size:17px;color:var(--muted)}
+.lb .tt{font:12px var(--pixel);color:var(--green);text-align:right;min-width:4ch}
+.lb.shots li{grid-template-columns:1fr auto}
+.rankline{margin:0;font:11px var(--pixel);color:var(--cyan)}.rankline b{color:var(--led);font-weight:400}
 .btn.small{font-size:9px;padding:10px 10px}
 
 .timer{display:flex;align-items:center;gap:10px}
@@ -179,12 +194,15 @@ footer .coin{font:9px var(--pixel);color:#fff;animation:blink 1.2s steps(2) infi
   <header>
     <h1 class="mark">LONG<br>SHOT</h1>
     <p class="tag">Name the answer nobody else will. Rare answers score big. Fast answers score double.</p>
-    <div class="hright"><div class="hi">HI-SCORE<b id="hiscore">00000</b></div><button class="rbtn" id="mute" type="button" aria-pressed="true">SOUND ON</button><div class="date" id="date"></div></div>
+    <div class="hright"><div class="hi">HI-SCORE<b id="hiscore">00000</b></div><div class="row" style="justify-content:flex-end;gap:6px"><button class="rbtn" id="mebtn" type="button">SET NAME</button><button class="rbtn lbb" id="lbbtn" type="button">LEADERBOARD</button></div><button class="rbtn" id="mute" type="button" aria-pressed="true">SOUND ON</button><div class="date" id="date"></div></div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Choose a sport" id="tabs"></nav>
 
   <section class="board" id="board" aria-live="polite"></section>
+  <section class="board" id="lbv" hidden></section>
+  <div class="namecard" id="namecard" hidden><div class="ncin"><p class="cat">PLAYER 1</p><h2 class="prompt">ENTER YOUR NAME</h2><p class="meta">Used on leaderboards and in your friends' leagues. No account needed.</p>
+    <input type="text" id="pname" maxlength="16" placeholder="> NAME" autocomplete="off"><div class="row"><button class="btn" id="namego" type="button">PLAY AS GUEST</button><button class="btn ghost" id="namelater" type="button">LATER</button></div><p class="note warn" id="namenote"></p></div></div>
 
   <section class="legend" aria-label="Scoring" id="legend">
 
@@ -193,6 +211,7 @@ footer .coin{font:9px var(--pixel);color:#fff;animation:blink 1.2s steps(2) infi
   <footer><span class="coin" id="nextgame">▶ NEW GAMES EVERY MIDNIGHT</span><span>20 seconds per question, and you can keep guessing until time runs out. Answer in 5s for ×2, 10s for ×1.5, 15s for ×1.25. Giving up or running out of time scores 0.</span></footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // Answer format: "Display|alias|alias:tier"  tier 1=common 2=solid 3=rare 4=rarest (names per sport in TIERS)
 const BANK = {
@@ -766,7 +785,8 @@ function renderFinal(){
     <ol class="recap">${state.picks.map((p,i)=>{const {sp,q}=Q(i);return `<li><span class="badge ${p.tier?"b"+p.tier:"bx"}">${p.tier?tierName(p.tier,sp):p.timeout?"Time":p.guess?"Miss":"Pass"}</span><span class="p"><strong>${p.name?esc(p.name):p.guess?esc(p.guess):"No answer"}</strong><span>${esc(q.p)}</span></span><span class="n">+${p.pts}</span></li>`}).join("")}</ol>
     <pre class="share" id="share">${esc(shareText())}</pre>
     <div class="row"><button class="btn" id="copy" type="button">COPY RESULT</button><button class="btn ghost" id="again" type="button">PLAY AGAIN</button></div>
-    <p class="note" id="cnote"></p></div>`;
+    <p class="note" id="cnote"></p><p class="rankline" id="rankline"></p><button class="btn ghost" id="seelb" type="button">LEADERBOARD ▶</button></div>`;
+  $("seelb").onclick=()=>openLB("today");if(!state.practice)submitScore();
   $("copy").onclick=()=>{const txt=shareText();const done=()=>{$("cnote").textContent="Copied. Paste it in the group chat."};
     try{navigator.clipboard.writeText(txt).then(done,()=>{selectShare();$("cnote").textContent="Copy blocked here. The text is selected, so press Ctrl+C or Cmd+C."})}catch(e){selectShare()}};
   $("again").onclick=()=>{const idx=pickSet(sport,Math.floor(Math.random()*1e5),rng(Date.now()+"x"));state={set:idx,i:0,picks:[],phase:"ask",practice:true};render()};
@@ -775,6 +795,103 @@ function selectShare(){const r=document.createRange();r.selectNodeContents($("sh
 
 $("mute").onclick=()=>setMute(!muted);setMute(muted);
 load(sport);
+// ===== Online: guest names, leaderboards, friend leagues (Supabase) =====
+// Fill these two in once the Supabase project exists. Empty = leaderboards stay offline.
+const SB_URL="",SB_KEY="";
+const ONLINE=!!(SB_URL&&SB_KEY&&window.supabase);
+let SB=null,ME=null,lbTab="today",lbSport="all",lbLeague=null;
+const myName=()=>store.get("longshot:name")||"";
+async function sbReady(){
+  if(!ONLINE)throw new Error("offline");
+  if(!SB)SB=window.supabase.createClient(SB_URL,SB_KEY);
+  let {data:{session}}=await SB.auth.getSession();
+  if(!session){const {data,error}=await SB.auth.signInAnonymously();if(error)throw error;session=data.session}
+  const id=session.user.id,name=myName()||("ROOKIE"+id.slice(0,4).toUpperCase());
+  if(!ME||ME.id!==id||ME.name!==name){const {error}=await SB.from("players").upsert({id,name});if(error)throw error;ME={id,name}}
+  return SB}
+const offlineMsg=()=>ONLINE?"Can't reach the leaderboard right now. Check your connection and try again.":"Leaderboards and leagues are coming soon. Your scores are saved on this device for now.";
+// ---- name card ----
+function nameCard(force){
+  if(!force&&myName())return;const c=$("namecard");c.hidden=false;$("pname").value=myName();setTimeout(()=>$("pname").focus(),50);
+  $("namego").onclick=async()=>{const v=$("pname").value.trim().replace(/\s+/g," ");
+    if(!/^[A-Za-z0-9 _.-]{2,16}$/.test(v)){$("namenote").textContent="Use 2-16 letters or numbers.";return}
+    store.set("longshot:name",v);c.hidden=true;renderMe();if(ONLINE)try{await sbReady()}catch(e){}};
+  $("namelater").onclick=()=>{c.hidden=true}}
+function renderMe(){$("mebtn").textContent=myName()?"P1: "+myName().toUpperCase():"SET NAME"}
+// ---- score posting ----
+async function submitScore(){
+  if(state.practice||state.posted)return;const box=$("rankline");
+  try{await sbReady();const st=state;
+    const picks=st.picks.map((p,i)=>{const {sp,q}=Q(i,st);return {s:sp,q:q.p,a:p.name||null,t:p.tier||0,pts:p.pts}});
+    const {error}=await SB.from("scores").insert({player_id:ME.id,day:DAY,sport,total:total(st),picks});
+    if(error&&error.code!=="23505")throw error;st.posted=true;persist();
+    const mine=total(st);
+    const {count:above}=await SB.from("scores").select("*",{count:"exact",head:true}).eq("day",DAY).eq("sport",sport).gt("total",mine);
+    const {count:all}=await SB.from("scores").select("*",{count:"exact",head:true}).eq("day",DAY).eq("sport",sport);
+    if(box)box.innerHTML=`TODAY'S RANK: <b>#${(above||0)+1}</b> OF ${all||1}`;
+  }catch(e){if(box)box.textContent=ONLINE?"Score not posted. Open the leaderboard to retry.":""}}
+// ---- leaderboard screen ----
+const esc2=x=>esc(String(x??""));
+function bestPick(picks){return (picks||[]).filter(p=>p.t>=3).sort((a,b)=>b.t-a.t||b.pts-a.pts)[0]}
+function openLB(tab){lbTab=tab||lbTab;$("lbv").hidden=false;$("board").hidden=true;renderLB();$("lbv").scrollIntoView({block:"start"})}
+function closeLB(){$("lbv").hidden=true;$("board").hidden=false;if(location.hash.startsWith("#join"))history.replaceState(null,"",location.pathname)}
+async function renderLB(){
+  const v=$("lbv");const sportChips=["all",...ORDER].map(s=>`<button class="rbtn${lbSport===s?" on":""}" data-sp="${s}" type="button">${s==="all"?"ALL":INFO(s).name.toUpperCase()}</button>`).join("");
+  v.innerHTML=`<div class="strip"><span>LEADERBOARD ▶ DAILY #${DAY+1}</span><button class="rbtn" id="lbclose" type="button">BACK TO GAME</button></div>
+   <div class="q"><div class="row"><button class="btn${lbTab==="today"?"":" ghost"}" id="tabtoday" type="button">TODAY</button><button class="btn${lbTab==="leagues"?"":" ghost"}" id="tableagues" type="button">LEAGUES</button></div>
+   <div id="lbbody"><p class="meta">Loading...</p></div></div>`;
+  $("lbclose").onclick=closeLB;$("tabtoday").onclick=()=>{lbTab="today";renderLB()};$("tableagues").onclick=()=>{lbTab="leagues";lbLeague=null;renderLB()};
+  const body=$("lbbody");
+  if(!ONLINE){body.innerHTML=`<p class="meta">${offlineMsg()}</p>`;return}
+  try{await sbReady()}catch(e){body.innerHTML=`<p class="meta">${offlineMsg()}</p>`;return}
+  if(lbTab==="today"){
+    body.innerHTML=`<div class="chiprow">${sportChips}</div><div id="lbrows"><p class="meta">Loading...</p></div>`;
+    body.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>{lbSport=b.dataset.sp;renderLB()});
+    let q=SB.from("scores").select("player_id,sport,total,picks,players(name)").eq("day",DAY);if(lbSport!=="all")q=q.eq("sport",lbSport);
+    const {data,error}=await q.limit(1000);if(error){$("lbrows").innerHTML=`<p class="meta">${offlineMsg()}</p>`;return}
+    const by={};for(const r of data){const k=r.player_id;by[k]=by[k]||{name:r.players?.name||"?",total:0,picks:[],me:k===ME.id};by[k].total+=r.total;by[k].picks.push(...(r.picks||[]))}
+    const rows=Object.values(by).sort((a,b)=>b.total-a.total).slice(0,50);
+    $("lbrows").innerHTML=rows.length?`<ol class="lb">${rows.map((r,i)=>{const bp=bestPick(r.picks);return `<li class="${r.me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc2(r.name)}${bp?`<small>LONGEST SHOT: ${esc2(bp.a)} · ${esc2(tierName(bp.t,bp.s))}</small>`:""}</span><span class="tt">${r.total}</span></li>`}).join("")}</ol>`:`<p class="meta">No scores yet today. Finish a round to take #1.</p>`;
+    return}
+  // leagues
+  if(lbLeague)return renderLeague(body);
+  const {data:mine}=await SB.from("league_members").select("league_code,leagues(name)").eq("player_id",ME.id);
+  const pre=(location.hash.match(/^#join-([A-Z0-9]{6})$/i)||[])[1]||"";
+  body.innerHTML=`${(mine||[]).length?`<h3 class="lbh">YOUR LEAGUES</h3><div class="row">${mine.map(m=>`<button class="btn ghost" data-lg="${m.league_code}" type="button">${esc2(m.leagues?.name||m.league_code)}</button>`).join("")}</div>`:`<p class="meta">Make a league, send the code to your friends, and see who knows the deepest stuff.</p>`}
+   <h3 class="lbh">JOIN A LEAGUE</h3><div class="row"><input type="text" id="jcode" maxlength="6" placeholder="CODE" value="${esc2(pre.toUpperCase())}" autocapitalize="characters" autocomplete="off" style="max-width:10ch"><button class="btn" id="jgo" type="button">JOIN</button></div>
+   <h3 class="lbh">START A LEAGUE</h3><div class="row"><input type="text" id="lname" maxlength="24" placeholder="LEAGUE NAME" autocomplete="off" style="max-width:18ch"><button class="btn" id="lgo" type="button">CREATE</button></div>
+   <p class="note warn" id="lnote"></p>`;
+  body.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{lbLeague=b.dataset.lg;renderLB()});
+  $("jgo").onclick=async()=>{const code=$("jcode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){$("lnote").textContent="League codes are 6 letters or numbers.";return}
+    const {data:lg}=await SB.from("leagues").select("code").eq("code",code).maybeSingle();if(!lg){$("lnote").textContent="No league with that code. Check it and try again.";return}
+    const {error}=await SB.from("league_members").insert({league_code:code,player_id:ME.id});if(error&&error.code!=="23505"){$("lnote").textContent="Couldn't join. Try again.";return}
+    lbLeague=code;renderLB()};
+  $("lgo").onclick=async()=>{const nm=$("lname").value.trim();if(nm.length<2){$("lnote").textContent="Give your league a name (2-24 characters).";return}
+    for(let i=0;i<5;i++){const code=Array.from({length:6},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
+      const {error}=await SB.from("leagues").insert({code,name:nm,owner:ME.id});if(error&&error.code==="23505")continue;if(error){$("lnote").textContent="Couldn't create the league. Try again.";return}
+      await SB.from("league_members").insert({league_code:code,player_id:ME.id});lbLeague=code;renderLB();return}};
+}
+async function renderLeague(body){
+  const code=lbLeague;const {data:lg}=await SB.from("leagues").select("name").eq("code",code).maybeSingle();
+  const {data:mem}=await SB.from("league_members").select("player_id,players(name)").eq("league_code",code);
+  const ids=(mem||[]).map(m=>m.player_id);
+  const {data:sc}=ids.length?await SB.from("scores").select("player_id,day,sport,total,picks").in("player_id",ids).gte("day",DAY-6).lte("day",DAY):{data:[]};
+  const P={};for(const m of mem||[])P[m.player_id]={name:m.players?.name||"?",today:0,week:0,me:m.player_id===ME.id};
+  const shots=[];for(const r of sc||[]){const p=P[r.player_id];if(!p)continue;p.week+=r.total;if(r.day===DAY)p.today+=r.total;for(const k of r.picks||[])if(k.t>=3)shots.push({...k,who:p.name})}
+  shots.sort((a,b)=>b.t-a.t||b.pts-a.pts);
+  const rows=Object.values(P).sort((a,b)=>b.week-a.week||b.today-a.today);
+  const link=location.origin+location.pathname+"#join-"+code;
+  body.innerHTML=`<h3 class="lbh">${esc2(lg?.name||"LEAGUE")} ▶ CODE ${code}</h3>
+   <ol class="lb"><li class="hd"><span class="rk">#</span><span class="nm">PLAYER</span><span class="tt">TODAY</span><span class="tt">WEEK</span></li>${rows.map((r,i)=>`<li class="${r.me?"me":""}"><span class="rk">${i+1}</span><span class="nm">${esc2(r.name)}</span><span class="tt">${r.today}</span><span class="tt">${r.week}</span></li>`).join("")}</ol>
+   <h3 class="lbh">LONGEST SHOTS THIS WEEK</h3>${shots.length?`<ol class="lb shots">${shots.slice(0,10).map(s=>`<li><span class="nm">${esc2(s.a)}<small>${esc2(s.who)} · ${esc2(s.q)}</small></span><span class="badge b${s.t}">${esc2(tierName(s.t,s.s))}</span></li>`).join("")}</ol>`:`<p class="meta">No rare answers yet this week. Somebody hit a Long Shot!</p>`}
+   <h3 class="lbh">INVITE FRIENDS</h3><pre class="share" id="inv">Join my Long Shot league "${esc2(lg?.name||"")}"! Code: ${code}\n${esc2(link)}</pre>
+   <div class="row"><button class="btn" id="invcopy" type="button">COPY INVITE</button><button class="btn ghost" id="lgback" type="button">ALL LEAGUES</button></div><p class="note" id="invnote"></p>`;
+  $("lgback").onclick=()=>{lbLeague=null;renderLB()};
+  $("invcopy").onclick=()=>{const t=$("inv").textContent;try{navigator.clipboard.writeText(t).then(()=>$("invnote").textContent="Copied. Send it to the group chat.",()=>{const r=document.createRange();r.selectNodeContents($("inv"));getSelection().removeAllRanges();getSelection().addRange(r);$("invnote").textContent="Press copy on the selected text."})}catch(e){}};
+}
+$("lbbtn").onclick=()=>openLB();$("mebtn").onclick=()=>nameCard(true);renderMe();
+if(/^#join-[A-Z0-9]{6}$/i.test(location.hash))openLB("leagues");else nameCard(false);
+
 </script>
 
 </body>
