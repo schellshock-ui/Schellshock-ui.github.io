@@ -338,7 +338,7 @@ const PTS={1:10,2:25,3:50,4:100};
 const TIERS={
   football:["Handoff","First Down","Deep Pass","Hail Mary"],
   basketball:["Free Throw","Layup","Half-Court Shot","Full-Court Shot"],
-  hockey:["Wrist Shot","Snap Shot","One-Timer","Slap Shot"],
+  hockey:["Wrist Shot","Snap Shot","Big Hit","Slap Shot"],
   baseball:["Single","Double","Triple","Home Run"],
   soccer:["Tap-In","Header","Volley","Bicycle Kick"]};
 const TIP=["everyone says it","a real fan's pick","few think of it","almost nobody"];
@@ -614,9 +614,17 @@ hockey:[
    if(k<.35)BALLS.hockey(c,x+9,GY);else{const p=seg(k,.35,.6);BALLS.hockey(c,lerp(x+9,182,p),k<.6?GY-p*6:GY-6+seg(k,.6,.8)*6)}}},
  {score:.58,draw(c,k){const x=lerp(96,124,seg(k,0,.35));guy(c,x,{pose:k<.3?"stand":"reach",hat:HAT.hockey,skin:SKINS[2]});line(c,x+3,GY-9,k<.3?x+6:x+9,k<.3?GY:GY-2,"#6b4a2b");guy(c,180,{pose:"jump",j:AWAY,pants:AWAY,hat:"#fff",lift:k>.4?3:0});
    if(k<.35)BALLS.hockey(c,x+8,GY);else{const p=seg(k,.35,.58);BALLS.hockey(c,lerp(x+9,183,p),lerp(GY,GY-10,p))}}},
- {score:.55,draw(c,k){guy(c,70,{pose:"reach",hat:HAT.hockey,skin:SKINS[1]});line(c,73,GY-9,78,GY,"#6b4a2b");guy(c,130,{pose:k<.42?"throw":"reach",hat:HAT.hockey});
-   if(k<.42)line(c,132,GY-15,124,GY-22,"#6b4a2b");else line(c,133,GY-9,140,GY,"#6b4a2b");guy(c,181,{pose:"stand",j:AWAY,pants:AWAY,hat:"#fff"});
-   if(k<.1)BALLS.hockey(c,79,GY);else if(k<.42)BALLS.hockey(c,lerp(79,138,seg(k,.1,.42)),GY);else{const p=seg(k,.42,.55);BALLS.hockey(c,lerp(140,183,p),lerp(GY,GY-11,p))}}},
+ {score:.5,draw(c,k,t){const f=Math.floor(t*10);
+   // BIG HIT: puck carrier (away) skates up the boards, our skater lines him up and crushes him into the glass
+   const bx=k<.5?lerp(50,136,k/.5):136-seg(k,.5,.8)*8, rx=k<.5?lerp(182,144,ease(k/.5)):144-seg(k,.5,.7)*5;
+   const p=seg(k,.5,.85), lift=k>=.5?Math.sin(p*Math.PI)*15:0, rot=k>=.5?-p*Math.PI*.7:0;
+   if(k>=.5&&k<.7&&Math.floor(t*20)%2){R(c,0,40,RW,4,"#ffffff");R(c,0,43,RW,1,"#ff4b4b")} // glass rattles
+   guy(c,bx,{pose:k<.5?"run":"flip",f,j:AWAY,pants:AWAY,hat:"#fff",skin:SKINS[2],lift,rot});
+   if(k<.5)line(c,bx+3,GY-9,bx+8,GY,"#6b4a2b");
+   guy(c,rx,{pose:k<.44?"run":"reach",f:f+1,hat:HAT.hockey,lift:k>.46&&k<.56?2:0});line(c,rx-3,GY-9,rx-8,GY,"#6b4a2b");
+   if(k<.5)BALLS.hockey(c,bx+9,GY);else BALLS.hockey(c,lerp(bx+9,170,seg(k,.5,.9)),GY); // puck squirts loose
+   if(k>=.5&&k<.66){const q=seg(k,.5,.66),cx=140,cy=GY-12;for(let i=0;i<8;i++){const a=i*Math.PI/4,r1=3+q*4,r2=6+q*10;line(c,cx+Math.cos(a)*r1,cy+Math.sin(a)*r1,cx+Math.cos(a)*r2,cy+Math.sin(a)*r2,i%2?"#ffe14d":"#ffffff")}}
+ }},
  {score:.5,draw(c,k,t){const x=lerp(86,104,seg(k,0,.3));guy(c,x,{pose:k>.2&&k<.4?"throw":"reach",hat:HAT.hockey,skin:SKINS[3]});
    if(k>.2&&k<.4)line(c,x+1,GY-15,x-6,GY-26,"#6b4a2b");else line(c,x+3,GY-9,x+10,GY,"#6b4a2b");
    guy(c,181,{pose:k>.45?"jump":"stand",j:AWAY,pants:AWAY,hat:"#fff",lift:k>.45?2:0});
@@ -682,6 +690,7 @@ const SFX={
   coin(){tone(988,0,.08,"square",.06);tone(1319,.08,.25,"square",.06)},
   tick(sec){const hi=sec<=2;tone(hi?1500:1100,0,.035,"square",hi?.09:.06);noise(0,.03,hi?.18:.12,5000,"highpass");if(hi)tone(hi?1500:1100,.12,.03,"square",.06)}
 };
+function hitSfx(t){if(qsp==="hockey"&&t===3){tone(70,0,.25,"sine",.5,40);noise(0,.2,.5,300,"lowpass");noise(.02,.35,.15,3000,"highpass")}else SFX.hit[qsp]()}
 function setMute(m){muted=m;store.set("longshot:mute",m);const b=$("mute");if(b){b.textContent=m?"SOUND OFF":"SOUND ON";b.setAttribute("aria-pressed",String(!m))}if(!m)ac()}
 
 // ================= AUTOCORRECT =================
@@ -725,7 +734,7 @@ function lockIn(v,m,el){
   fresh={tier:m?m.tier:0,before};render();
   if(!m){SFX.miss();celebrate(0);return}
   const led=$("ledn");if(led)led.textContent=String(before).padStart(3,"0");
-  const go=()=>{SFX.hit[qsp]();SFX.tier(m.tier);celebrate(m.tier,before,total(state))};
+  const go=()=>{hitSfx(m.tier);SFX.tier(m.tier);celebrate(m.tier,before,total(state))};
   if(reduce)go();else playReplay($("rp"),qsp,m.tier,go);
 }
 function render(){
@@ -766,7 +775,7 @@ function render(){
     $("pass").onclick=()=>{ac();SFX.miss();stopClock();state.picks[state.i]={guess:"",name:null,tier:0,pts:0};state.phase="reveal";persist();render();celebrate(0,0,0,"PASS")};
   }else{
     const p=state.picks[state.i];
-    if(p.tier){const cv=$("rp");playReplay(cv,qsp,p.tier,null,!fresh||reduce);$("rp-again").onclick=()=>{ac();playReplay(cv,qsp,p.tier,()=>{SFX.hit[qsp]();SFX.tier(p.tier)})}}
+    if(p.tier){const cv=$("rp");playReplay(cv,qsp,p.tier,null,!fresh||reduce);$("rp-again").onclick=()=>{ac();playReplay(cv,qsp,p.tier,()=>{hitSfx(p.tier);SFX.tier(p.tier)})}}
     fresh=null;
     $("next").onclick=()=>{ac();if(state.i===4){state.phase="done"}else{state.i++;state.phase="ask";state.qStart=null;state.wrongs=[];roundCard=true}persist();render()};
   }
