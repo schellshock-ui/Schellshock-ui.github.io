@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Daily 16-bit sports trivia. Name the answer nobody else will. Rare answers score big, fast answers score double.">
+<meta property="og:title" content="Long Shot: daily sports trivia">
+<meta property="og:description" content="Name the answer nobody else will. Rare answers score big. Fast answers score double.">
+<meta property="og:image" content="preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Long Shot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: a single arcade cabinet screen. Pixel type for everything the game "says", VT323 for reading text. Square borders, hard offset shadows, CRT scanlines. Deliberately single-theme. */
+:root{
+  color-scheme: dark;
+  --ink:#0b0b1e;      /* cabinet black-blue */
+  --panel:#12123a;    /* screen panel */
+  --panel-2:#1a1a4d;
+  --line:#2b2b66;
+  --chalk:#ffffff;
+  --muted:#9aa3d6;
+  --cyan:#5ef2ff;
+  --pink:#e0306b;
+  --led:#ffe14d;      /* arcade yellow */
+  --green:#2fe07a;
+  --miss:#ff4b4b;
+  --t1:#b7bde0; --t2:#5ef2ff; --t3:#ff5ec4; --t4:#ffe14d;
+  --pixel:"Press Start 2P", "Courier New", monospace;
+  --body:"VT323", "Courier New", monospace;
+  --display:var(--pixel); --mono:var(--pixel);
+}
+*{box-sizing:border-box}
+body{background:var(--ink);color:var(--chalk);font-family:var(--body);font-size:21px;line-height:1.25;min-height:100vh;
+  background-image:radial-gradient(circle at 50% 0,#1d1d55 0,transparent 60%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.wrap{max-width:680px;margin:0 auto;padding-block:20px 56px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:18px}
+header{display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px 12px}
+header .tag{grid-column:1/-1;grid-row:2}
+.mark{font-family:var(--pixel);font-weight:400;font-size:clamp(26px,7vw,40px);line-height:1.25;margin:0;color:var(--led);text-shadow:4px 4px 0 var(--pink)}
+.mark span{color:var(--led)}
+.tag{color:var(--muted);margin:0;font-size:20px;max-width:34ch}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.hi{font:10px/1.8 var(--pixel);color:var(--cyan);text-align:right}
+.hi b{display:block;color:#fff;font-size:15px;font-weight:400}
+.date{font:9px var(--pixel);color:var(--muted);text-transform:uppercase}
+.rbtn{appearance:none;background:var(--ink);border:3px solid var(--chalk);color:var(--chalk);padding:6px 8px;font:9px var(--pixel);cursor:pointer;box-shadow:3px 3px 0 #000}
+.rbtn[aria-pressed="false"]{color:var(--muted);border-color:var(--muted)}
+
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media (max-width:560px){.tabs{grid-template-columns:repeat(3,1fr)}}
+.tab{appearance:none;border:3px solid var(--chalk);background:var(--panel);color:var(--chalk);padding:8px 2px 7px;cursor:pointer;box-shadow:4px 4px 0 #000;
+  display:flex;flex-direction:column;align-items:center;gap:5px;font:9px var(--pixel)}
+.tab canvas{width:30px;height:30px;image-rendering:pixelated}
+.tab small{font:17px var(--body);color:var(--muted);line-height:1}
+.tab[aria-selected="true"]{background:var(--led);border-color:var(--led);color:var(--ink)}
+.tab[aria-selected="true"] small{color:#3a3410}
+.tab:active,.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+.tab:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+
+.board{background:var(--panel);border:4px solid var(--cyan);box-shadow:7px 7px 0 var(--pink);position:relative;overflow:hidden}
+.strip{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:4px solid var(--cyan);background:var(--ink);font:9px var(--pixel);color:var(--muted);text-transform:uppercase}
+.dots{display:flex;gap:5px}
+.dot{width:16px;height:10px;background:var(--line)}
+.dot.now{background:#fff;animation:blink 1s steps(2) infinite}
+.dot.t1{background:var(--t1)}.dot.t2{background:var(--t2)}.dot.t3{background:var(--t3)}.dot.t4{background:var(--t4)}.dot.x{background:var(--miss)}
+@keyframes blink{50%{opacity:0}}
+.score{font:16px var(--pixel);color:var(--green);display:inline-block}
+.score small{font-size:9px;color:var(--cyan);margin-right:6px}
+
+.q{padding:18px 16px 18px;display:flex;flex-direction:column;gap:14px}
+.cat{font:10px/1.6 var(--pixel);color:#ff5ec4;text-transform:uppercase}
+.prompt{font:clamp(14px,3.8vw,19px)/1.6 var(--pixel);margin:0;text-transform:uppercase}
+.meta{color:var(--muted);font-size:20px}
+form{display:flex;flex-direction:column;gap:12px}
+input[type=text]{width:100%;font:28px var(--body);color:var(--led);background:#000;border:3px solid var(--chalk);border-radius:0;padding:8px 12px;caret-color:var(--led)}
+input[type=text]::placeholder{color:#4b4f80}
+.btn{appearance:none;border:3px solid var(--chalk);border-radius:0;padding:13px 16px;font:12px var(--pixel);cursor:pointer;background:var(--pink);color:#fff;box-shadow:4px 4px 0 #000}
+.btn.ghost{background:var(--ink);color:var(--chalk)}
+.btn:disabled{opacity:.5;cursor:default}
+.note{font-size:20px;color:var(--muted);min-height:22px;margin:0}
+.note.warn{color:var(--led)}
+.tried{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tried s{font-size:19px;color:var(--miss);background:#000;border:2px solid #4a1020;padding:0 6px}
+.note.sug{color:var(--chalk);display:flex;flex-direction:column;gap:10px;font-size:22px}
+.note.sug b{color:var(--led);font-weight:400}
+.btn.small{font-size:9px;padding:10px 10px}
+
+.timer{display:flex;align-items:center;gap:10px}
+.tbar{flex:1;height:16px;background:#000;border:3px solid var(--chalk);position:relative}
+.tbar i{display:block;height:100%;width:100%;background:var(--green)}
+.tbar i.low{background:var(--miss)}
+.tbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 3px),#000 calc(5% - 3px) 5%)}
+#tleft{display:inline-block;font:12px var(--pixel);min-width:4ch;text-align:right;color:var(--green)}
+#tleft.hurry{color:var(--miss);animation:blink .5s steps(2) infinite}
+.mult{font:11px var(--pixel);padding:5px 6px;background:var(--led);color:var(--ink);min-width:5ch;text-align:center}
+.mult[data-m="1.5"]{background:var(--t2)}.mult[data-m="1.25"]{background:var(--t3)}.mult[data-m="1"]{background:var(--t1)}
+
+.result{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;background:#000;border:3px solid var(--led)}
+.result b{font:12px/1.6 var(--pixel);font-weight:400;text-transform:uppercase;min-width:0;flex:1}
+.result .pts{font:16px var(--pixel);color:var(--green);text-align:right}
+.result .pts small{display:block;font:17px var(--body);color:var(--muted);margin-top:4px}
+.badge{text-transform:uppercase;font:8px var(--pixel);padding:5px 6px;color:var(--ink);white-space:nowrap}
+.b1{background:var(--t1)}.b2{background:var(--t2)}.b3{background:var(--t3)}.b4{background:var(--t4)}.bx{background:var(--miss);color:#fff}
+
+.reveal{display:flex;flex-direction:column;gap:10px}
+.reveal h3{margin:0;font:9px var(--pixel);color:var(--cyan);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto;padding-right:4px}
+.chip{font-size:19px;padding:2px 8px;background:var(--ink);border:2px solid var(--line);display:inline-flex;align-items:center;gap:6px}
+.chip i{width:8px;height:8px;display:inline-block}
+.chip.you{border-color:var(--led);color:var(--led)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+
+.replay{border:3px solid var(--chalk);background:#000}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;font:8px var(--pixel);color:var(--led);background:var(--ink);border-bottom:3px solid var(--chalk)}
+.rhead .rbtn{padding:4px 6px;font-size:8px;border-width:2px;box-shadow:none}
+#rp{display:block;width:100%;height:auto;aspect-ratio:192/80;image-rendering:pixelated}
+
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.leg{background:var(--panel);border:3px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:6px}
+.leg span{font:15px var(--pixel)}
+.leg em{font-style:normal;font-size:18px;color:var(--muted);line-height:1.1}
+.leg em b{color:var(--chalk);font-weight:400}
+@media (max-width:520px){.legend{grid-template-columns:repeat(2,1fr)}}
+
+.final{padding:20px 16px;display:flex;flex-direction:column;gap:16px}
+.big{font:44px var(--pixel);color:var(--led);text-shadow:4px 4px 0 var(--pink)}
+.rank{font:13px/1.5 var(--pixel);margin:0;color:var(--cyan)}
+.newhi{font:11px var(--pixel);color:var(--green);animation:blink .6s steps(2) infinite}
+.recap{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.recap li .badge{grid-column:1/-1;justify-self:start}
+.recap li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 10px;background:#000;border:2px solid var(--line);font-size:18px}
+.recap li .p{min-width:0}
+.recap li .p strong{display:block;font-weight:400;color:#fff;font-size:21px}
+.recap li .p span{color:var(--muted)}
+.recap li .n{font:11px var(--pixel);color:var(--green)}
+pre.share{margin:0;white-space:pre-wrap;font:20px var(--body);background:#000;border:2px dashed var(--line);padding:10px;user-select:all}
+footer{color:var(--muted);font-size:19px;text-align:center;display:flex;flex-direction:column;gap:8px}
+footer .coin{font:9px var(--pixel);color:#fff;animation:blink 1.2s steps(2) infinite}
+
+/* ---- arcade effects ---- */
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50;image-rendering:pixelated}
+.stamp{position:absolute;left:0;right:0;top:min(300px,40%);z-index:6;pointer-events:none;text-align:center;font:clamp(18px,6vw,32px)/1.3 var(--pixel);text-transform:uppercase;padding:14px 8px;background:rgba(0,0,0,.86);border-block:4px solid currentColor;opacity:0}
+.stamp span{display:inline-block;white-space:pre}
+.stamp.s1{color:var(--t1)}.stamp.s2{color:var(--t2)}.stamp.s3{color:var(--t3)}.stamp.s4{color:var(--t4);text-shadow:3px 3px 0 var(--pink)}.stamp.sx{color:var(--miss)}
+.stamp.go{animation:stampin 1.7s steps(1) forwards}
+.stamp.go span{animation:drop .32s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes stampin{0%{opacity:1}92%{opacity:1}100%{opacity:0}}
+@keyframes drop{0%{transform:translateY(-40px);opacity:0}100%{transform:none;opacity:1}}
+.floatpts{position:absolute;right:14px;top:34px;z-index:7;font:16px var(--pixel);color:var(--green);text-shadow:2px 2px 0 #000;pointer-events:none;animation:floatup 1.3s steps(12) forwards}
+@keyframes floatup{0%{transform:none;opacity:1}80%{opacity:1}100%{transform:translateY(-40px);opacity:0}}
+.whiteflash{position:absolute;inset:0;background:#fff;z-index:8;pointer-events:none;animation:wf .16s steps(1) forwards}
+@keyframes wf{0%{opacity:1}50%{opacity:.6}100%{opacity:0}}
+.board.shake{animation:shake .5s steps(8)}
+@keyframes shake{0%,100%{translate:0}12%{translate:-8px 4px}25%{translate:8px -4px}37%{translate:-6px -3px}50%{translate:6px 3px}62%{translate:-4px 2px}75%{translate:4px -2px}87%{translate:-2px 0}}
+.board.flash3{animation:bflash3 .9s steps(6)}.board.flash4{animation:bflash4 1.2s steps(8)}
+@keyframes bflash3{0%,33%,66%{border-color:var(--t3)}16%,50%,83%{border-color:var(--cyan)}}
+@keyframes bflash4{0%,25%,50%,75%{border-color:var(--led);box-shadow:7px 7px 0 var(--led)}12%,37%,62%,87%{border-color:var(--pink)}}
+.board.miss{animation:wob .4s steps(4)}
+@keyframes wob{0%,100%{translate:0}25%{translate:-6px 0}75%{translate:6px 0}}
+.score.bump{animation:bump .4s steps(4)}
+@keyframes bump{50%{transform:scale(1.35);color:#fff}}
+.roundcard{position:absolute;left:0;right:0;top:40%;z-index:9;text-align:center;font:clamp(18px,6vw,28px) var(--pixel);color:var(--ink);background:var(--led);padding:16px 0;border-block:4px solid #000;animation:rc 1s steps(10) forwards;pointer-events:none}
+@keyframes rc{0%{transform:translateX(-100%)}30%,70%{transform:none}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.stamp.go span,.floatpts,.roundcard,.board.shake,.board.flash3,.board.flash4,.board.miss,.score.bump,.dot.now,#tleft.hurry,footer .coin,.newhi{animation:none}.roundcard,.whiteflash{display:none}.stamp.go{animation:stampin 1.7s steps(1) forwards}}
+</style>
+</head>
+<body>
+
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <h1 class="mark">LONG<br>SHOT</h1>
+    <p class="tag">Name the answer nobody else will. Rare answers score big. Fast answers score double.</p>
+    <div class="hright"><div class="hi">HI-SCORE<b id="hiscore">00000</b></div><button class="rbtn" id="mute" type="button" aria-pressed="true">SOUND ON</button><div class="date" id="date"></div></div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Choose a sport" id="tabs"></nav>
+
+  <section class="board" id="board" aria-live="polite"></section>
+
+  <section class="legend" aria-label="Scoring" id="legend">
+
+  </section>
+
+  <footer><span class="coin">▶ NEW GAMES EVERY MIDNIGHT</span><span>20 seconds per question, and you can keep guessing until time runs out. Answer in 5s for ×2, 10s for ×1.5, 15s for ×1.25. Giving up or running out of time scores 0.</span></footer>
+</div>
+
+<script>
+// Answer format: "Display|alias|alias:tier"  tier 1=common 2=solid 3=rare 4=rarest (names per sport in TIERS)
+const BANK = {
+  football:{name:"Football",ico:"🏈",qs:[
+    {c:"NFL franchises",p:"Name an NFL team that has lost a Super Bowl (through Super Bowl LIX)",a:["New England Patriots|pats:1","Buffalo Bills:1","Denver Broncos:1","Minnesota Vikings:1","Kansas City Chiefs:1","San Francisco 49ers|niners:2","Philadelphia Eagles:2","Pittsburgh Steelers:2","Dallas Cowboys:2","Atlanta Falcons:2","Seattle Seahawks:2","Carolina Panthers:2","Cincinnati Bengals:3","Los Angeles Rams|rams:3","Miami Dolphins:3","New York Giants:3","Chicago Bears:3","Green Bay Packers:3","Las Vegas Raiders|raiders:3","Washington Commanders|commanders|redskins|washington:3","Arizona Cardinals:4","Baltimore Colts|indianapolis colts|colts:4","Tennessee Titans|titans:4","Los Angeles Chargers|chargers:4"]},
+    {c:"Quarterbacks",p:"Name a QB who started and won 2+ Super Bowls",a:["Tom Brady:1","Patrick Mahomes:1","Joe Montana:1","Terry Bradshaw:2","Troy Aikman:2","John Elway:2","Peyton Manning|peyton:2","Eli Manning|eli:2","Ben Roethlisberger|big ben:3","Bart Starr:4","Bob Griese:4","Jim Plunkett:4"]},
+    {c:"Team names",p:"Name an NFL team named after an animal",a:["Chicago Bears:1","Philadelphia Eagles:1","Detroit Lions:1","Miami Dolphins:2","Atlanta Falcons:2","Carolina Panthers:2","Los Angeles Rams:2","Baltimore Ravens:2","Denver Broncos:2","Jacksonville Jaguars:3","Cincinnati Bengals:3","Indianapolis Colts:3","Seattle Seahawks:3","Arizona Cardinals:3"]},
+    {c:"Running backs",p:"Name a player with 12,000+ career rushing yards (through 2024)",a:["Emmitt Smith:1","Walter Payton:1","Barry Sanders:1","Adrian Peterson|ap:2","LaDainian Tomlinson|lt:2","Jerome Bettis|the bus:2","Jim Brown:2","Frank Gore:3","Curtis Martin:3","Eric Dickerson:3","Tony Dorsett:3","Marshall Faulk:3","Edgerrin James|edge:4","Marcus Allen:4"]},
+    {c:"Head coaches",p:"Name a head coach who won a Super Bowl from XXXV to LIX",a:["Bill Belichick:1","Andy Reid:1","Mike Tomlin:2","Sean Payton:2","Tony Dungy:2","Pete Carroll:2","Sean McVay:2","Tom Coughlin:3","Bill Cowher:3","Jon Gruden:3","Nick Sirianni:3","John Harbaugh:3","Bruce Arians:3","Doug Pederson:3","Mike McCarthy:4","Gary Kubiak:4","Brian Billick:4"]},
+    {c:"Geography",p:"Name an NFL team based in Florida, Texas or California",a:["Dallas Cowboys:1","San Francisco 49ers|niners:1","Miami Dolphins:2","Tampa Bay Buccaneers|bucs:2","Houston Texans:2","Jacksonville Jaguars:3","Los Angeles Rams:3","Los Angeles Chargers:3"]},
+    {c:"Dynasties",p:"Name an NFL team with 5 or more Super Bowl wins",a:["New England Patriots|pats:1","Pittsburgh Steelers:1","San Francisco 49ers|niners:2","Dallas Cowboys:2"]},
+    {c:"Receivers",p:"Name a player with 1,000+ career receptions (through 2024)",a:["Jerry Rice:1","Larry Fitzgerald|fitz:1","Travis Kelce:1","Tony Gonzalez:2","Jason Witten:2","Terrell Owens|t o:2","Marvin Harrison:2","Reggie Wayne:3","Andre Johnson:3","Cris Carter:3","Steve Smith Sr.|steve smith:3","Hines Ward:3","Anquan Boldin:3","Tim Brown:4"]},
+    {c:"Draft night",p:"Name a QB taken #1 overall from 2000 to 2025",a:["Eli Manning|eli:1","Joe Burrow:1","Trevor Lawrence:1","Andrew Luck:2","Cam Newton:2","Baker Mayfield:2","Kyler Murray:2","Matthew Stafford:2","Jared Goff:2","Bryce Young:2","Caleb Williams:2","Michael Vick:3","Carson Palmer:3","Jameis Winston:3","Cam Ward:3","Alex Smith:3","Sam Bradford:3","JaMarcus Russell:3","David Carr:4"]},
+    {c:"Relocation",p:"Name an NFL franchise that has moved cities since 1980",a:["Raiders|las vegas raiders|oakland raiders:1","Rams|los angeles rams|st louis rams:1","Chargers|los angeles chargers|san diego chargers:2","Indianapolis Colts|baltimore colts:2","Tennessee Titans|houston oilers|oilers:2","Arizona Cardinals|st louis cardinals:3","Baltimore Ravens|ravens:3"]},
+    {c:"Defense",p:"Name an NFL Defensive Player of the Year from 2010 to 2024",a:["J.J. Watt|jj watt:1","Aaron Donald:1","T.J. Watt|tj watt:1","Myles Garrett:2","Nick Bosa:2","Khalil Mack:2","Luke Kuechly:2","Troy Polamalu:3","Terrell Suggs:3","Stephon Gilmore:4","Patrick Surtain II|patrick surtain|surtain:4"]},
+    {c:"Divisions",p:"Name a team in the NFC East",a:["Dallas Cowboys:1","Philadelphia Eagles:1","New York Giants:2","Washington Commanders|commanders|redskins|football team|washington:3"]},
+    {c:"Divisions",p:"Name a team in the AFC West",a:["Kansas City Chiefs:1","Las Vegas Raiders|raiders:1","Denver Broncos:2","Los Angeles Chargers|chargers:2"]}
+  ]},
+  basketball:{name:"Basketball",ico:"🏀",qs:[
+    {c:"Champions",p:"Name a team that won the NBA title from 2000 to 2025",a:["Los Angeles Lakers:1","Golden State Warriors:1","Boston Celtics:1","San Antonio Spurs:2","Miami Heat:2","Cleveland Cavaliers|cavs:2","Toronto Raptors:3","Milwaukee Bucks:3","Denver Nuggets:3","Oklahoma City Thunder|okc:3","Dallas Mavericks|mavs:3","Detroit Pistons:4"]},
+    {c:"Scoring",p:"Name a player with 25,000+ career NBA points (through 2024-25)",a:["LeBron James|lebron:1","Michael Jordan|mj:1","Kobe Bryant|kobe:1","Kareem Abdul-Jabbar|kareem:1","Kevin Durant|kd:1","Stephen Curry|steph:2","Shaquille O'Neal|shaq:2","Dirk Nowitzki|dirk:2","Wilt Chamberlain|wilt:2","Karl Malone:2","James Harden:2","Carmelo Anthony|melo:2","Tim Duncan:3","Russell Westbrook:3","Kevin Garnett|kg:3","Paul Pierce:3","Hakeem Olajuwon|hakeem:3","Vince Carter:3","Reggie Miller:3","Oscar Robertson:3","Jerry West:3","Dominique Wilkins|nique:3","Moses Malone:4","Elvin Hayes:4","John Havlicek:4","Alex English:4"]},
+    {c:"MVPs",p:"Name a player who won NBA MVP from 2000 to 2025",a:["LeBron James|lebron:1","Stephen Curry|steph:1","Nikola Jokic|joker:2","Giannis Antetokounmpo|giannis:2","Kevin Durant|kd:2","Kobe Bryant|kobe:2","Shai Gilgeous-Alexander|sga|shai:2","James Harden:3","Russell Westbrook:3","Joel Embiid:3","Steve Nash:3","Dirk Nowitzki|dirk:3","Tim Duncan:3","Derrick Rose:3","Kevin Garnett|kg:4","Allen Iverson:4","Shaquille O'Neal|shaq:4"]},
+    {c:"Draft night",p:"Name a #1 overall NBA pick from 2010 to 2025",a:["Victor Wembanyama|wemby:1","Zion Williamson|zion:1","Cooper Flagg:1","Anthony Edwards|ant:2","Cade Cunningham|cade:2","Paolo Banchero|paolo:2","Karl-Anthony Towns|kat:2","Ben Simmons:2","Kyrie Irving|kyrie:2","Anthony Davis|ad:2","Andrew Wiggins:3","Deandre Ayton:3","Markelle Fultz:3","John Wall:3","Anthony Bennett:4","Zaccharie Risacher:4"]},
+    {c:"Team names",p:"Name an NBA team named after an animal",a:["Chicago Bulls:1","Milwaukee Bucks:2","Atlanta Hawks:2","Charlotte Hornets:2","Toronto Raptors:2","Minnesota Timberwolves|wolves:3","Memphis Grizzlies:3","New Orleans Pelicans:3"]},
+    {c:"Finals MVPs",p:"Name a Finals MVP from 2000 to 2025",a:["Shaquille O'Neal|shaq:1","Kobe Bryant|kobe:1","LeBron James|lebron:1","Tim Duncan:2","Dwyane Wade:2","Kawhi Leonard|kawhi:2","Kevin Durant|kd:2","Giannis Antetokounmpo|giannis:2","Stephen Curry|steph:2","Nikola Jokic:2","Tony Parker:3","Paul Pierce:3","Dirk Nowitzki|dirk:3","Jaylen Brown:3","Shai Gilgeous-Alexander|sga|shai:3","Chauncey Billups:4","Andre Iguodala|iggy:4"]},
+    {c:"Playmakers",p:"Name a player with 10,000+ career NBA assists (through 2024-25)",a:["John Stockton:1","Magic Johnson|magic:1","Chris Paul|cp3:1","LeBron James|lebron:2","Jason Kidd:2","Steve Nash:3"]},
+    {c:"Droughts",p:"Name an NBA team that had never won a title through 2025",a:["Los Angeles Clippers|clippers:1","Phoenix Suns:1","Utah Jazz:1","Minnesota Timberwolves|wolves:2","Indiana Pacers:2","Orlando Magic:2","Brooklyn Nets:3","Charlotte Hornets:3","Memphis Grizzlies:3","New Orleans Pelicans:3"]},
+    {c:"Rookies",p:"Name an NBA Rookie of the Year from 2015 to 2025",a:["Victor Wembanyama|wemby:1","Luka Doncic|luka:1","Ja Morant:1","Paolo Banchero:2","Ben Simmons:2","LaMelo Ball|melo:2","Karl-Anthony Towns|kat:2","Andrew Wiggins:3","Scottie Barnes:3","Stephon Castle:3","Malcolm Brogdon:4"]},
+    {c:"Geography",p:"Name an NBA team based in Texas or California",a:["Los Angeles Lakers:1","Golden State Warriors|dubs:1","San Antonio Spurs:2","Dallas Mavericks|mavs:2","Houston Rockets:2","Los Angeles Clippers|clippers:3","Sacramento Kings:3"]},
+    {c:"Divisions",p:"Name a team in the Atlantic Division",a:["Boston Celtics:1","New York Knicks:1","Philadelphia 76ers|sixers|76ers:2","Brooklyn Nets:2","Toronto Raptors:3"]},
+    {c:"Coaches",p:"Name a head coach with 5 or more NBA titles",a:["Phil Jackson:1","Gregg Popovich|pop:1","Pat Riley:2","Red Auerbach:2","John Kundla:4"]}
+  ]},
+  hockey:{name:"Hockey",ico:"🏒",qs:[
+    {c:"Champions",p:"Name a team that won the Stanley Cup from 2000 to 2025",a:["Pittsburgh Penguins|pens:1","Chicago Blackhawks|hawks:1","Boston Bruins:1","Tampa Bay Lightning|bolts:2","Los Angeles Kings:2","Colorado Avalanche|avs:2","Detroit Red Wings:2","Florida Panthers:2","Washington Capitals|caps:2","New Jersey Devils:3","St. Louis Blues:3","Vegas Golden Knights|vegas:3","Carolina Hurricanes|canes:3","Anaheim Ducks:4"]},
+    {c:"Goal scorers",p:"Name a player with 600+ career NHL goals (through 2024-25)",a:["Wayne Gretzky:1","Alex Ovechkin|ovi:1","Sidney Crosby|sid:1","Mario Lemieux:1","Gordie Howe:2","Jaromir Jagr:2","Brett Hull:2","Steve Yzerman:2","Mark Messier:2","Teemu Selanne:2","Joe Sakic:2","Phil Esposito:3","Jarome Iginla:3","Luc Robitaille:3","Brendan Shanahan:3","Bobby Hull:3","Marcel Dionne:4","Mike Gartner:4","Dave Andreychuk:4","Dino Ciccarelli:4","Jari Kurri:4"]},
+    {c:"History",p:"Name one of the Original Six teams",a:["Montreal Canadiens|habs:1","Toronto Maple Leafs|leafs:1","Boston Bruins:1","Detroit Red Wings:1","Chicago Blackhawks:2","New York Rangers:2"]},
+    {c:"Geography",p:"Name an NHL team based in Canada",a:["Toronto Maple Leafs|leafs:1","Montreal Canadiens|habs:1","Edmonton Oilers:1","Vancouver Canucks:2","Calgary Flames:2","Ottawa Senators|sens:3","Winnipeg Jets:3"]},
+    {c:"MVPs",p:"Name a Hart Trophy winner from 2000 to 2025",a:["Connor McDavid:1","Sidney Crosby|sid:1","Alex Ovechkin|ovi:1","Auston Matthews:2","Nathan MacKinnon:2","Evgeni Malkin|geno:2","Nikita Kucherov:3","Leon Draisaitl:3","Patrick Kane:3","Carey Price:3","Connor Hellebuyck:3","Joe Sakic:3","Taylor Hall:4","Corey Perry:4","Henrik Sedin:4","Joe Thornton|jumbo joe:4","Martin St. Louis:4","Peter Forsberg:4","Jose Theodore:4","Chris Pronger:4"]},
+    {c:"Scoring",p:"Name a player with 1,500+ career NHL points (through 2024-25)",a:["Wayne Gretzky:1","Sidney Crosby|sid:1","Alex Ovechkin|ovi:1","Mario Lemieux:1","Jaromir Jagr:2","Mark Messier:2","Gordie Howe:2","Steve Yzerman:2","Joe Sakic:3","Ray Bourque:3","Phil Esposito:3","Joe Thornton|jumbo joe:3","Paul Coffey:3","Ron Francis:4","Marcel Dionne:4"]},
+    {c:"Droughts",p:"Name an NHL franchise that had never won the Stanley Cup through 2025",a:["Buffalo Sabres:1","Vancouver Canucks:1","San Jose Sharks:2","Nashville Predators|preds:2","Minnesota Wild:2","Winnipeg Jets:2","Ottawa Senators|sens:3","Columbus Blue Jackets|jackets:3","Seattle Kraken:3","Utah Mammoth|utah|utah hockey club:4"]},
+    {c:"Goaltending",p:"Name a Vezina Trophy winner from 2010 to 2025",a:["Connor Hellebuyck:1","Carey Price:1","Henrik Lundqvist:1","Andrei Vasilevskiy|vasy:2","Sergei Bobrovsky|bob:2","Marc-Andre Fleury|flower:2","Igor Shesterkin:2","Tuukka Rask:2","Pekka Rinne:3","Braden Holtby:3","Tim Thomas:3","Linus Ullmark:3","Ryan Miller:4"]},
+    {c:"Playoff heroes",p:"Name a Conn Smythe winner from 2010 to 2025",a:["Sidney Crosby|sid:1","Alex Ovechkin|ovi:1","Connor McDavid:1","Cale Makar:2","Patrick Kane:2","Jonathan Toews:2","Andrei Vasilevskiy|vasy:2","Jonathan Quick:3","Tim Thomas:3","Victor Hedman:3","Ryan O'Reilly:3","Duncan Keith:3","Jonathan Marchessault:3","Sam Bennett:3","Justin Williams|mr game 7:4"]},
+    {c:"Divisions",p:"Name a team in the Metropolitan Division",a:["New York Rangers:1","Pittsburgh Penguins|pens:1","Washington Capitals|caps:1","Philadelphia Flyers:2","New Jersey Devils:2","Carolina Hurricanes|canes:2","New York Islanders|isles:3","Columbus Blue Jackets|jackets:3"]}
+  ]},
+  baseball:{name:"Baseball",ico:"⚾",qs:[
+    {c:"Power",p:"Name a member of the 500 home run club",a:["Barry Bonds:1","Hank Aaron:1","Babe Ruth:1","Willie Mays:2","Ken Griffey Jr.|griffey|junior:2","Alex Rodriguez|a-rod|arod:2","Albert Pujols:2","David Ortiz|big papi:2","Sammy Sosa:2","Mark McGwire:2","Mickey Mantle:2","Reggie Jackson:2","Jim Thome:3","Frank Robinson:3","Harmon Killebrew:3","Rafael Palmeiro:3","Manny Ramirez:3","Mike Schmidt:3","Ted Williams:3","Frank Thomas:3","Ernie Banks:3","Miguel Cabrera|miggy:3","Jimmie Foxx:4","Willie McCovey:4","Eddie Mathews:4","Mel Ott:4","Gary Sheffield:4","Eddie Murray:4"]},
+    {c:"Champions",p:"Name a team that won the World Series from 2000 to 2025",a:["New York Yankees:1","Boston Red Sox:1","Los Angeles Dodgers:1","Chicago Cubs:1","San Francisco Giants:2","St. Louis Cardinals:2","Houston Astros:2","Atlanta Braves:2","Philadelphia Phillies:3","Kansas City Royals:3","Washington Nationals|nats:3","Texas Rangers:3","Chicago White Sox:3","Florida Marlins|miami marlins:3","Anaheim Angels|angels:4","Arizona Diamondbacks|d backs|dbacks:4"]},
+    {c:"Droughts",p:"Name an MLB team that has never won a World Series (through 2025)",a:["Seattle Mariners:1","San Diego Padres:2","Colorado Rockies:2","Milwaukee Brewers:3","Tampa Bay Rays:3"]},
+    {c:"Pitching",p:"Name a pitcher who won the Cy Young from 2010 to 2025",a:["Clayton Kershaw:1","Justin Verlander:1","Max Scherzer:1","Jacob deGrom:1","Gerrit Cole:2","Blake Snell:2","Corey Kluber:2","Felix Hernandez|king felix:2","Roy Halladay:2","Tarik Skubal:2","Paul Skenes:2","David Price:3","Jake Arrieta:3","Dallas Keuchel:3","Rick Porcello:3","Shane Bieber:3","Trevor Bauer:3","Robbie Ray:3","Corbin Burnes:3","Sandy Alcantara:3","Chris Sale:3","R.A. Dickey|ra dickey:4"]},
+    {c:"Pitching",p:"Name a pitcher with 3,000+ career strikeouts",a:["Nolan Ryan:1","Randy Johnson|randy|big unit:1","Roger Clemens:1","Clayton Kershaw:1","Justin Verlander:1","Max Scherzer:2","Greg Maddux:2","Pedro Martinez|pedro:2","Steve Carlton:3","Tom Seaver:3","Bob Gibson:3","John Smoltz:3","Curt Schilling:3","CC Sabathia|cc:3","Bert Blyleven:4","Don Sutton:4","Gaylord Perry:4","Walter Johnson:4","Phil Niekro:4","Fergie Jenkins|ferguson jenkins:4"]},
+    {c:"Geography",p:"Name an MLB team that played its 2025 home games in California",a:["Los Angeles Dodgers:1","San Francisco Giants:1","San Diego Padres:2","Los Angeles Angels:2","Athletics|a's|as|oakland athletics|sacramento athletics:3"]},
+    {c:"Hitting",p:"Name a member of the 3,000 hit club",a:["Pete Rose:1","Derek Jeter:1","Ty Cobb:1","Hank Aaron:1","Willie Mays:2","Stan Musial:2","Ichiro Suzuki|ichiro:2","Albert Pujols:2","Miguel Cabrera|miggy:2","Alex Rodriguez|a-rod|arod:2","Cal Ripken Jr.|ripken:2","Tony Gwynn:2","Adrian Beltre:3","George Brett:3","Rickey Henderson:3","Roberto Clemente:3","Craig Biggio:3","Wade Boggs:3","Carl Yastrzemski|yaz:3","Rod Carew:3","Eddie Murray:3","Lou Brock:3","Rafael Palmeiro:3","Paul Molitor:3","Robin Yount:3","Dave Winfield:3","Al Kaline:3","Tris Speaker:4","Honus Wagner:4","Eddie Collins:4","Nap Lajoie:4","Paul Waner:4","Cap Anson:4"]},
+    {c:"Divisions",p:"Name a team in the AL East",a:["New York Yankees:1","Boston Red Sox:1","Toronto Blue Jays|jays:2","Baltimore Orioles|o's:2","Tampa Bay Rays:2"]},
+    {c:"Divisions",p:"Name a team in the NL West",a:["Los Angeles Dodgers:1","San Francisco Giants:1","San Diego Padres:2","Arizona Diamondbacks|d backs|dbacks:2","Colorado Rockies:3"]},
+    {c:"MVPs",p:"Name a player who won 2+ MVP awards since 2000",a:["Shohei Ohtani|ohtani:1","Aaron Judge:1","Mike Trout:1","Barry Bonds:2","Albert Pujols:2","Alex Rodriguez|a-rod|arod:2","Bryce Harper:2","Miguel Cabrera|miggy:3"]},
+    {c:"Power",p:"Name a player who hit 60+ home runs in a single season",a:["Barry Bonds:1","Aaron Judge:1","Mark McGwire:1","Sammy Sosa:2","Babe Ruth:2","Roger Maris:2","Cal Raleigh|big dumper:3"]}
+  ]},
+  soccer:{name:"Soccer",ico:"⚽",qs:[
+    {c:"World Cup",p:"Name a country that won the men's World Cup before 2026",a:["Brazil:1","Germany|west germany:1","Argentina:1","France:1","Italy:2","Spain:2","England:3","Uruguay:4"]},
+    {c:"Premier League",p:"Name a club that won the Premier League from 1993 to 2025",a:["Manchester City|man city:1","Manchester United|man united|man utd:1","Liverpool:1","Chelsea:1","Arsenal:2","Leicester City|leicester:3","Blackburn Rovers|blackburn:4"]},
+    {c:"Ballon d'Or",p:"Name a Ballon d'Or winner from 2000 to 2025",a:["Lionel Messi|messi:1","Cristiano Ronaldo|ronaldo|cr7:1","Luka Modric:2","Karim Benzema:2","Kaka:2","Ronaldinho:2","Rodri:3","Ousmane Dembele:3","Ronaldo Nazario|r9|brazilian ronaldo:3","Fabio Cannavaro:4","Andriy Shevchenko:4","Pavel Nedved:4","Michael Owen:4","Luis Figo:4"]},
+    {c:"Champions League",p:"Name a Champions League winner from 2001 to 2025",a:["Real Madrid:1","Barcelona|barca:1","Bayern Munich|bayern:1","Liverpool:2","Chelsea:2","Manchester United|man united|man utd:2","Manchester City|man city:2","AC Milan|milan:3","Inter Milan|inter:3","Paris Saint-Germain|psg:3","FC Porto|porto:4"]},
+    {c:"Hosts",p:"Name a country that has hosted the men's World Cup",a:["Brazil:1","Germany|west germany:1","United States|usa|us|america:1","Qatar:1","Russia:1","South Africa:2","France:2","Mexico:2","Italy:2","Spain:2","England:2","Canada:2","Japan:3","South Korea|korea:3","Argentina:3","Uruguay:4","Sweden:4","Switzerland:4","Chile:4"]},
+    {c:"La Liga",p:"Name a club that won La Liga from 2000 to 2025",a:["Real Madrid:1","Barcelona|barca:1","Atletico Madrid|atletico:2","Valencia:3","Deportivo La Coruna|deportivo|depor:4"]},
+    {c:"Euros",p:"Name a country that has won the European Championship (through 2024)",a:["Spain:1","Germany|west germany:1","France:1","Italy:1","Portugal:2","Netherlands|holland:2","Greece:3","Denmark:3","Czechoslovakia:4","Soviet Union|ussr:4"]},
+    {c:"Golden Boot",p:"Name a World Cup top scorer from 2002 to 2022",a:["Kylian Mbappe:1","Harry Kane:1","Ronaldo Nazario|ronaldo|r9:2","Miroslav Klose:2","James Rodriguez|james:3","Thomas Muller:3"]},
+    {c:"Bundesliga",p:"Name a club that won the Bundesliga from 2000 to 2025",a:["Bayern Munich|bayern:1","Borussia Dortmund|dortmund|bvb:1","Bayer Leverkusen|leverkusen:2","VfL Wolfsburg|wolfsburg:3","VfB Stuttgart|stuttgart:3","Werder Bremen|bremen:4"]},
+    {c:"Serie A",p:"Name a club that won Serie A from 2000 to 2025",a:["Juventus|juve:1","Inter Milan|inter:1","AC Milan|milan:2","Napoli:2","Roma|as roma:3","Lazio:4"]},
+    {c:"MLS",p:"Name an MLS team based in California",a:["LA Galaxy|galaxy:1","Los Angeles FC|lafc:1","San Jose Earthquakes|earthquakes|quakes:2","San Diego FC|san diego:3"]}
+  ]}
+};
+// ---- big-board questions (100ish+ answers). G("1=A,B|alias;2=C") -> ["A:1","B|alias:1","C:2"]
+function G(str){const out=[];str.split(";").forEach(grp=>{const i=grp.indexOf("=");const t=grp.slice(0,i).trim();grp.slice(i+1).split(",").forEach(n=>{n=n.trim();if(n)out.push(n+":"+t)})});return out}
+BANK.football.qs.push(
+ {mega:1,nl:1,c:"College football",p:"Name a school that played FBS football in 2025",a:G(`1=Alabama|bama,Ohio State|osu,Michigan,Georgia|uga,Texas|ut,Notre Dame,USC|southern cal,LSU,Florida|uf,Oklahoma|ou,Clemson,Penn State|psu,Oregon;
+2=Auburn,Tennessee,Florida State|fsu,Miami|miami fl|the u,Texas A&M|tamu,Wisconsin,Iowa,Nebraska,Michigan State,Ole Miss|mississippi,South Carolina,Arkansas,Kentucky,Missouri|mizzou,Washington|uw,UCLA,Stanford,Virginia Tech,North Carolina|unc,Louisville,Utah,Colorado,Baylor,TCU,Oklahoma State,Texas Tech,Kansas State,West Virginia|wvu,BYU,Boise State,Army,Navy,Minnesota,Purdue,Indiana,Illinois,Maryland,Rutgers,Northwestern,Mississippi State,Vanderbilt|vandy,Georgia Tech,NC State,Pittsburgh|pitt,Syracuse,Duke,Wake Forest,Virginia|uva,Boston College|bc,California|cal,Arizona,Arizona State|asu,Kansas,Iowa State,Cincinnati,Houston,UCF,SMU;
+3=Oregon State,Washington State|wazzu,Air Force,Tulane,Memphis,UConn,Appalachian State|app state,Coastal Carolina,Marshall,James Madison|jmu,San Diego State|sdsu,Fresno State,Hawaii,UNLV,Utah State,Wyoming,Colorado State,Nevada,New Mexico,San Jose State,Liberty,Western Kentucky|wku,Toledo,Northern Illinois|niu,Ohio,Miami (OH)|miami oh|miami ohio,Bowling Green,Central Michigan,Western Michigan,Eastern Michigan,Ball State,Kent State,Akron,Buffalo,East Carolina|ecu,South Florida|usf,Temple,Tulsa,Rice,North Texas,UTSA,UAB,Florida Atlantic|fau,Charlotte,Troy,Georgia Southern,Georgia State,Southern Miss|southern mississippi,Old Dominion|odu,South Alabama,Louisiana|ul lafayette|louisiana lafayette,Texas State,Arkansas State,Louisiana Tech,Middle Tennessee|mtsu,FIU|florida international,UTEP,New Mexico State;
+4=Louisiana-Monroe|ulm|louisiana monroe,Jacksonville State,Kennesaw State,Sam Houston|sam houston state,Delaware,Missouri State,UMass|massachusetts`)},
+ {mega:1,nl:1,c:"Awards",p:"Name a Heisman Trophy winner or a Super Bowl MVP (through Super Bowl LIX)",a:G(`1=Tom Brady,Patrick Mahomes,Joe Montana,Peyton Manning|peyton,Eli Manning|eli,Tim Tebow,Cam Newton,Lamar Jackson,Joe Burrow,Barry Sanders,Bo Jackson,Reggie Bush,Johnny Manziel|johnny football,Baker Mayfield,Kyler Murray,Derrick Henry,Jerry Rice,John Elway,Aaron Rodgers,Drew Brees,Terry Bradshaw,Troy Aikman,Emmitt Smith,Steve Young,Travis Hunter,Ray Lewis,Kurt Warner,Jalen Hurts;
+2=Roger Staubach,Joe Namath,Tony Dorsett,Earl Campbell,Herschel Walker,Doug Flutie,Vinny Testaverde,Charlie Ward,Eddie George,Ricky Williams,Desmond Howard,Charles Woodson,Carson Palmer,Matt Leinart,Sam Bradford,Mark Ingram,Robert Griffin III|rg3|robert griffin,Jameis Winston,Marcus Mariota,DeVonta Smith,Bryce Young,Caleb Williams,Jayden Daniels,Archie Griffin,O.J. Simpson|oj simpson,Marcus Allen,Joe Flacco,Von Miller,Nick Foles,Julian Edelman,Cooper Kupp,Franco Harris,Lynn Swann,Larry Csonka,Hines Ward,Phil Simms,Doug Williams,Jim Plunkett,Terrell Davis,Bart Starr,Fernando Mendoza;
+3=Paul Hornung,Doak Walker,Tim Brown,Andre Ware,Ty Detmer,Gino Torretta,Rashaan Salaam,Danny Wuerffel,Ron Dayne,Chris Weinke,Eric Crouch,Jason White,Troy Smith,Steve Spurrier,Billy Sims,Mike Rozier,Ernie Davis,Mark Rypien,Ottis Anderson,John Riggins,Richard Dent,Santonio Holmes,Malcolm Smith,Deion Branch,Fred Biletnikoff,Len Dawson,Randy White;
+4=Mike Garrett,Gary Beban,Steve Owens,Pat Sullivan,Johnny Rodgers,John Cappelletti,Charles White,George Rogers,Terry Baker,John David Crow,Pete Dawkins,Billy Cannon,Joe Bellino,Glenn Davis,Doc Blanchard,Johnny Lujack,Leon Hart,Vic Janowicz,Dick Kazmaier,Billy Vessels,Johnny Lattner,Alan Ameche,Howard Cassady|hopalong cassady,John Huarte,Tom Harmon,Nile Kinnick,Davey O'Brien,Les Horvath,Angelo Bertelli,Frank Sinkwich,Bruce Smith,Clint Frank,Larry Kelley,Jay Berwanger,Larry Brown,Dexter Jackson,Chuck Howley,Jake Scott,Harvey Martin`)}
+);
+BANK.basketball.qs.push(
+ {mega:1,c:"Draft night",p:"Name a top-5 NBA draft pick from 2000 to 2025",a:G(`1=LeBron James|lebron,Kevin Durant|kd,Carmelo Anthony|melo,Dwyane Wade,Chris Bosh,Dwight Howard,Chris Paul|cp3,Derrick Rose,Russell Westbrook,James Harden,Blake Griffin,Kyrie Irving,Anthony Davis,Joel Embiid,Karl-Anthony Towns|kat,Jayson Tatum,Luka Doncic|luka,Zion Williamson|zion,Ja Morant,Anthony Edwards|ant,LaMelo Ball,Victor Wembanyama|wemby,Cooper Flagg,Yao Ming,Pau Gasol,Paolo Banchero,Cade Cunningham,Jaylen Brown,Trae Young,Kevin Love;
+2=Al Horford,Mike Conley,Deron Williams,Bradley Beal,Brandon Ingram,De'Aaron Fox,Jaren Jackson Jr.,Darius Garland,Evan Mobley,Scottie Barnes,Chet Holmgren,Lonzo Ball,Ben Simmons,Kristaps Porzingis,Aaron Gordon,Victor Oladipo,DeMarcus Cousins|boogie,John Wall,Andrew Wiggins,D'Angelo Russell,Tyson Chandler,LaMarcus Aldridge,Amen Thompson,Ausar Thompson,Jalen Green,Jalen Suggs,Brandon Miller,Dylan Harper,VJ Edgecombe,Stephon Castle,Alex Sarr,Ace Bailey,Kon Knueppel,Andrew Bogut,Ricky Rubio,Tyreke Evans,Jason Richardson,Mike Miller,Devin Harris,Marvin Bagley III|marvin bagley,RJ Barrett,Markelle Fultz,Deandre Ayton,Jabari Smith Jr.|jabari smith,Keegan Murray,Scoot Henderson,Reed Sheppard;
+3=Kenyon Martin,Darius Miles,Kwame Brown,Eddy Curry,Jay Williams,Mike Dunleavy,Drew Gooden,Darko Milicic,Emeka Okafor,Ben Gordon,Shaun Livingston,Marvin Williams,Raymond Felton,Andrea Bargnani,Adam Morrison,Tyrus Thomas,Greg Oden,Jeff Green,Michael Beasley,O.J. Mayo|oj mayo,Hasheem Thabeet,Evan Turner,Derrick Favors,Tristan Thompson,Enes Kanter|enes freedom,Jonas Valanciunas,Michael Kidd-Gilchrist|mkg,Dion Waiters,Otto Porter,Cody Zeller,Alex Len,Jabari Parker,Dante Exum,Jahlil Okafor,Josh Jackson,De'Andre Hunter,James Wiseman,Patrick Williams,Isaac Okoro,Jaden Ivey,Zaccharie Risacher,Ron Holland,Anthony Bennett,Kris Dunn,Mario Hezonja;
+4=Stromile Swift,Marcus Fizer,Nikoloz Tskitishvili|skita,Shelden Williams,Wesley Johnson,Derrick Williams,Thomas Robinson,Dragan Bender`)},
+ {mega:1,nl:1,c:"College hoops",p:"Name a 2024-25 men's basketball school in the ACC, Big Ten, Big 12, SEC, Big East, A-10 or WCC",a:G(`1=Duke,North Carolina|unc,Kentucky,Kansas|ku,UConn,Gonzaga,Villanova|nova,Michigan State,Indiana,UCLA,Louisville,Syracuse,Arizona,Florida,Auburn,Alabama,Houston,Purdue,Tennessee,Baylor,Marquette,Georgetown,Michigan,Ohio State,Texas;
+2=Virginia|uva,Wisconsin,Iowa,Illinois,Maryland,Oregon,USC,Arkansas,LSU,Texas A&M,Missouri|mizzou,Ole Miss,Mississippi State,Georgia,South Carolina,Oklahoma,Vanderbilt,Iowa State,Kansas State,Texas Tech,BYU,Cincinnati,West Virginia|wvu,Creighton,Xavier,St. John's|st johns,Providence,Seton Hall,Butler,Notre Dame,Wake Forest,NC State,Virginia Tech,Miami,Florida State,Clemson,Pittsburgh|pitt,Georgia Tech,Boston College,Saint Mary's|st marys,Dayton,VCU,Arizona State,Colorado,Utah,TCU,Oklahoma State,UCF,Minnesota,Nebraska,Northwestern,Penn State,Rutgers,Washington,Stanford;
+3=DePaul,California|cal,SMU,Oregon State,Washington State,Saint Louis|slu,Davidson,Loyola Chicago,Richmond,Rhode Island|uri,George Mason,St. Bonaventure|bonnies,Saint Joseph's|st joes,San Francisco|usf,Santa Clara,Pepperdine,Loyola Marymount|lmu,UMass|massachusetts;
+4=Duquesne,Fordham,George Washington|gw,La Salle,Pacific,Portland,San Diego`)}
+);
+BANK.hockey.qs.push(
+ {mega:1,c:"Milestones",p:"Name a member of the NHL 1,000-point club (through 2023-24)",a:G(`1=Wayne Gretzky,Mario Lemieux,Sidney Crosby|sid,Alex Ovechkin|ovi,Jaromir Jagr,Mark Messier,Gordie Howe,Steve Yzerman,Joe Sakic,Connor McDavid,Patrick Kane,Evgeni Malkin|geno;
+2=Ray Bourque,Paul Coffey,Brett Hull,Teemu Selanne,Joe Thornton|jumbo joe,Jarome Iginla,Mike Modano,Mats Sundin,Nicklas Lidstrom,Phil Esposito,Bobby Hull,Guy Lafleur,Mike Bossy,Bryan Trottier,Marcel Dionne,Ron Francis,Brendan Shanahan,Luc Robitaille,Sergei Fedorov,Steven Stamkos,John Tavares,Anze Kopitar,Nicklas Backstrom,Claude Giroux,Henrik Sedin,Daniel Sedin,Martin St. Louis,Jeremy Roenick,Stan Mikita,Jean Beliveau,Bobby Clarke,Doug Gilmour,Al MacInnis,Brian Leetch,Denis Potvin,Mark Recchi,Joe Pavelski,Phil Kessel,Ryan Getzlaf,Marian Hossa;
+3=Adam Oates,Dale Hawerchuk,Peter Stastny,Jari Kurri,Mike Gartner,Pierre Turgeon,Denis Savard,Phil Housley,Larry Murphy,Johnny Bucyk,Gilbert Perreault,Alex Delvecchio,Jean Ratelle,Norm Ullman,Darryl Sittler,Frank Mahovlich,Joe Nieuwendyk,Daniel Alfredsson,Dave Andreychuk,Dino Ciccarelli,Bernie Nicholls,Vincent Damphousse,Patrik Elias,Keith Tkachuk,Alexander Mogilny,Theoren Fleury,Eric Staal,Patrick Marleau,Doug Weight,Ray Whitney,Henri Richard,Lanny McDonald,Michel Goulet,Joe Mullen,Glenn Anderson,Bernie Federko,Alex Kovalev;
+4=Rod Gilbert,Pat Verbeek,Brian Propp,Dale Hunter,Bobby Smith,Steve Larmer,Dave Taylor,Brian Bellows`.replace("",""))}
+);
+BANK.baseball.qs.push(
+ {mega:1,c:"Magic numbers",p:"Name a member of the 3,000-hit, 500-homer, 300-win or 3,000-strikeout club",a:G(`1=Babe Ruth,Hank Aaron,Barry Bonds,Willie Mays,Pete Rose,Derek Jeter,Ty Cobb,Albert Pujols,Miguel Cabrera|miggy,Alex Rodriguez|a-rod|arod,Ken Griffey Jr.|griffey,David Ortiz|big papi,Nolan Ryan,Randy Johnson|big unit,Roger Clemens,Greg Maddux,Clayton Kershaw,Justin Verlander,Max Scherzer,Pedro Martinez|pedro,Cy Young,Mickey Mantle,Ichiro Suzuki|ichiro,Cal Ripken Jr.|ripken,Sammy Sosa,Mark McGwire;
+2=Stan Musial,Ted Williams,Reggie Jackson,Frank Thomas,Jim Thome,Manny Ramirez,Mike Schmidt,Frank Robinson,Harmon Killebrew,Rafael Palmeiro,Ernie Banks,Eddie Murray,Tony Gwynn,George Brett,Rickey Henderson,Roberto Clemente,Wade Boggs,Craig Biggio,Adrian Beltre,Tom Seaver,Steve Carlton,Bob Gibson,John Smoltz,Curt Schilling,CC Sabathia|cc,Tom Glavine,Warren Spahn,Walter Johnson,Gary Sheffield;
+3=Carl Yastrzemski|yaz,Rod Carew,Lou Brock,Paul Molitor,Robin Yount,Dave Winfield,Al Kaline,Honus Wagner,Tris Speaker,Jimmie Foxx,Willie McCovey,Eddie Mathews,Mel Ott,Bert Blyleven,Don Sutton,Gaylord Perry,Phil Niekro,Fergie Jenkins,Christy Mathewson,Lefty Grove,Early Wynn,Pete Alexander|grover cleveland alexander;
+4=Eddie Collins,Nap Lajoie,Paul Waner,Cap Anson,Pud Galvin,Kid Nichols,Tim Keefe,John Clarkson,Eddie Plank,Charles Radbourn|old hoss radbourn,Mickey Welch`)}
+);
+BANK.soccer.qs.push(
+ {mega:1,nl:1,c:"Europe",p:"Name a club from Europe's top five leagues in 2024-25",a:G(`1=Real Madrid,Barcelona|barca,Manchester City|man city,Manchester United|man united|man utd,Liverpool,Arsenal,Chelsea,Bayern Munich|bayern,Paris Saint-Germain|psg,Juventus|juve,AC Milan|milan,Inter Milan|inter,Borussia Dortmund|dortmund|bvb,Tottenham|spurs,Atletico Madrid|atletico;
+2=Napoli,Roma,Lazio,Atalanta,Fiorentina,Sevilla,Valencia,Villarreal,Real Betis|betis,Real Sociedad,Athletic Club|athletic bilbao,Bayer Leverkusen|leverkusen,RB Leipzig|leipzig,Eintracht Frankfurt|frankfurt,VfB Stuttgart|stuttgart,Wolfsburg,Werder Bremen|bremen,Borussia Monchengladbach|gladbach,Marseille|om,Lyon|ol,Monaco,Lille,Newcastle,Aston Villa,West Ham,Everton,Leicester City|leicester,Nottingham Forest|forest,Brighton,Crystal Palace,Wolves|wolverhampton,Fulham,Southampton,Girona,Celta Vigo|celta,Bologna,Torino,Nice;
+3=Bournemouth,Brentford,Ipswich Town|ipswich,Getafe,Osasuna,Mallorca,Rayo Vallecano|rayo,Espanyol,Alaves|deportivo alaves,Las Palmas,Leganes,Real Valladolid|valladolid,Genoa,Udinese,Cagliari,Hellas Verona|verona,Parma,Lecce,Empoli,Monza,Venezia,Como,Freiburg,Hoffenheim,Mainz,Augsburg,Union Berlin,Bochum,St. Pauli|st pauli,Holstein Kiel|kiel,Heidenheim,Rennes,Lens,Strasbourg,Nantes,Reims,Toulouse,Montpellier,Brest,Saint-Etienne|st etienne|asse,Le Havre;
+4=Angers,Auxerre`)}
+);
+
+const PTS={1:10,2:25,3:50,4:100};
+const TIERS={
+  football:["Handoff","First Down","Deep Pass","Hail Mary"],
+  basketball:["Free Throw","Layup","Half-Court Shot","Full-Court Shot"],
+  hockey:["Wrist Shot","Snap Shot","One-Timer","Slap Shot"],
+  baseball:["Single","Double","Triple","Home Run"],
+  soccer:["Tap-In","Header","Volley","Bicycle Kick"]};
+const TIP=["everyone says it","a real fan's pick","few think of it","almost nobody"];
+let qsp="football"; // sport of the question on screen (differs from tab in Mixed)
+const tierName=(t,sp)=>TIERS[sp||qsp][t-1];
+const INFO=s=>s==="mixed"?{name:"Mixed",ico:"🎲"}:BANK[s];
+function Q(i,st){const e=(st||state).set[i];if(typeof e==="string"){const [sp,ix]=e.split(":");return{sp,q:BANK[sp].qs[+ix]}}return{sp:sport,q:BANK[sport].qs[e]}}
+function renderLegend(){$("legend").innerHTML=[1,2,3,4].map(t=>`<div class="leg"><span style="color:var(--t${t})">${PTS[t]}</span><em><b>${sport==="mixed"&&state&&state.phase==="done"?["Common","Solid","Rare","Rarest"][t-1]:tierName(t)}</b>: ${TIP[t-1]}</em></div>`).join("")}
+const SPORTS=["football","basketball","hockey","baseball","soccer"],ORDER=[...SPORTS,"mixed"];
+
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\b(the|fc|jr)\b/g," ").replace(/\s+/g," ").trim();
+function parse(q){
+  const list=q.a.map(s=>{const i=s.lastIndexOf(":");const names=s.slice(0,i).split("|");return{name:names[0],tier:+s.slice(i+1),keys:names.map(norm)}});
+  // last word of the display name (e.g. "bulls", "gretzky") becomes a key when no other answer shares it
+  const last=list.map(x=>x.keys[0].split(" ").pop());
+  if(!q.nl)list.forEach((x,i)=>{if(last.filter(l=>l===last[i]).length===1&&!x.keys.includes(last[i]))x.keys.push(last[i])});
+  return list;
+}
+function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function match(list,raw){
+  const g=norm(raw);if(!g)return null;
+  for(const x of list)if(x.keys.includes(g))return x;                       // exact
+  for(const x of list)if(x.keys.some(k=>g.endsWith(" "+k)))return x;        // "chicago bulls", "steph curry"
+  return null;
+}
+
+// daily set: seeded by local date
+const today=new Date();const dayKey=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+function rng(seed){let h=1779033703;for(const ch of seed)h=Math.imul(h^ch.charCodeAt(0),3432918353),h=h<<13|h>>>19;return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function pickSet(sport,r){
+  const megas=sp=>BANK[sp].qs.map((q,i)=>q.mega?i:-1).filter(i=>i>=0);
+  if(sport==="mixed")return SPORTS.map(sp=>({sp,k:r()})).sort((a,b)=>a.k-b.k).map(o=>{const mg=megas(o.sp);const i=r()<.5&&mg.length?mg[Math.floor(r()*mg.length)]:Math.floor(r()*BANK[o.sp].qs.length);return o.sp+":"+i});
+  // every round gets the big-board questions (up to 2), the rest random
+  const mg=megas(sport).map(i=>({i,k:r()})).sort((a,b)=>a.k-b.k).slice(0,2).map(o=>o.i);
+  const rest=BANK[sport].qs.map((q,i)=>({i,k:r()})).filter(o=>!mg.includes(o.i)).sort((a,b)=>a.k-b.k).slice(0,5-mg.length).map(o=>o.i);
+  return [...mg,...rest].map(i=>({i,k:r()})).sort((a,b)=>a.k-b.k).map(o=>o.i)}
+function todaysSet(sport){return pickSet(sport,rng(dayKey+sport))}
+
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const saveKey=s=>"longshot:"+dayKey+":"+s;
+
+let sport=store.get("longshot:sport")||"basketball";if(!ORDER.includes(sport))sport="basketball";
+let state=null; // {set:[idx], i, picks:[{guess,name,tier,pts}], phase:'ask'|'reveal'|'done', practice}
+
+function load(s){
+  stopClock();
+  sport=s;store.set("longshot:sport",s);
+  const saved=store.get(saveKey(s));
+  state=saved&&saved.set?saved:{set:todaysSet(s),i:0,picks:[],phase:"ask",practice:false};
+  render();
+}
+function persist(){if(!state.practice)store.set(saveKey(sport),state)}
+function total(st){return st.picks.reduce((t,p)=>t+p.pts,0)}
+
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("date").textContent=today.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+
+function renderTabs(){
+  $("tabs").innerHTML=ORDER.map(s=>{const sv=store.get(saveKey(s));const done=sv&&sv.phase==="done";
+    const sub=done?total(sv)+" pts":sv&&sv.picks&&sv.picks.length?sv.picks.length+"/5":"Play";
+    return `<button class="tab" role="tab" id="tab-${s}" aria-selected="${s===sport}" data-s="${s}"><canvas width="12" height="12" data-ico="${s}" aria-hidden="true"></canvas>${INFO(s).name.toUpperCase()}<small>${sub}</small></button>`}).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ac();load(b.dataset.s)});
+  $("tabs").querySelectorAll("canvas[data-ico]").forEach(c=>drawIcon(c.getContext("2d"),c.dataset.ico));
+  const hs=store.get("longshot:best:"+sport)||0;$("hiscore").textContent=String(hs).padStart(5,"0");
+}
+function dots(){return `<div class="dots" aria-hidden="true">${[0,1,2,3,4].map(i=>{const p=state.picks[i];const c=p?(p.tier?"t"+p.tier:"x"):(i===state.i&&state.phase!=="done"?"now":"");return `<span class="dot ${c}"></span>`}).join("")}</div>`}
+function strip(){return `<div class="strip">${dots()}<span>${state.practice?"Practice · ":""}${INFO(sport).name}</span><div class="score" id="led"><small>PTS</small><span id="ledn">${String(total(state)).padStart(3,"0")}</span></div></div>`}
+
+// ---- pixel icons (12x12) ----
+function drawIcon(c,s){const P=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};c.clearRect(0,0,12,12);
+  if(s==="football"){P(2,3,8,6,"#8b4513");P(0,5,12,2,"#8b4513");P(1,4,10,4,"#8b4513");P(4,5,4,1,"#fff");P(5,4,1,3,"#fff");P(7,4,1,3,"#fff")}
+  if(s==="basketball"){P(3,0,6,12,"#f07c1b");P(0,3,12,6,"#f07c1b");P(1,1,10,10,"#f07c1b");P(5,0,1,12,"#3a1a05");P(0,5,12,1,"#3a1a05");P(2,2,1,8,"#3a1a05");P(9,2,1,8,"#3a1a05")}
+  if(s==="hockey"){for(let i=0;i<8;i++)P(8-i*.5|0,i,2,1,"#c8a060");P(2,8,7,2,"#c8a060");P(0,9,3,1,"#c8a060");P(7,10,4,2,"#111");P(7,10,4,1,"#555")}
+  if(s==="baseball"){P(3,0,6,12,"#fff");P(0,3,12,6,"#fff");P(1,1,10,10,"#fff");for(const [x,y] of [[2,2],[3,4],[3,6],[2,8],[9,2],[8,4],[8,6],[9,8]])P(x,y,1,1,"#e0306b")}
+  if(s==="soccer"){P(3,0,6,12,"#fff");P(0,3,12,6,"#fff");P(1,1,10,10,"#fff");P(5,4,2,3,"#111");P(4,5,4,1,"#111");P(1,2,2,2,"#111");P(9,2,2,2,"#111");P(2,9,2,2,"#111");P(8,9,2,2,"#111")}
+  if(s==="mixed"){P(1,1,10,10,"#fff");P(0,2,12,8,"#fff");P(2,0,8,12,"#fff");for(const [x,y] of [[3,3],[8,3],[5,5],[3,8],[8,8]])P(x,y,2,2,"#e0306b")}
+}
+const ICONS={};function iconCanvas(s){if(!ICONS[s]){const c=document.createElement("canvas");c.width=c.height=12;drawIcon(c.getContext("2d"),s);ICONS[s]=c}return ICONS[s]}
+// ---- celebrations ----
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const BALL={football:"football",basketball:"basketball",hockey:"hockey",baseball:"baseball",soccer:"soccer"};
+let parts=[],raf=0;
+function burst(tier){
+  const cv=$("fx"),dpr=devicePixelRatio||1;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  const r=$("board").getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+Math.min(r.height*.4,260);
+  const cols=tier===4?["#ffb627","#ffd36b","#eef2f6","#3fa7d6","#b07cf2"]:["#b07cf2","#d3b3ff","#eef2f6","#3fa7d6"];
+  const n=tier===4?170:90;
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=(tier===4?7:5)+Math.random()*(tier===4?9:6);
+    parts.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s-4,g:.22+Math.random()*.1,rot:Math.random()*6,vr:(Math.random()-.5)*.4,
+      w:5+Math.random()*7,h:3+Math.random()*5,c:cols[i%cols.length],life:0,max:90+Math.random()*60,emoji:i%(tier===4?9:14)===0?BALL[qsp]:null})}
+  if(tier===4){ // second volley from both sides like stadium cannons
+    for(const side of [0,1])for(let i=0;i<50;i++){const x=side?innerWidth:0;const a=side?-Math.PI*.75+Math.random()*.4:-Math.PI*.25-Math.random()*.4;const s=12+Math.random()*8;
+      parts.push({x,y:innerHeight*.85,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:.25,rot:0,vr:(Math.random()-.5)*.5,w:6+Math.random()*6,h:3+Math.random()*4,c:cols[i%cols.length],life:-10-Math.random()*15,max:120,emoji:i%10===0?BALL[qsp]:null})}
+  }
+  if(!raf)raf=requestAnimationFrame(function step(){
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    parts=parts.filter(p=>p.life<p.max);
+    for(const p of parts){p.life++;if(p.life<0)continue;p.vx*=.985;p.vy=p.vy*.985+p.g;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+      ctx.save();ctx.globalAlpha=Math.max(0,1-p.life/p.max);ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+      if(p.emoji){ctx.imageSmoothingEnabled=false;ctx.drawImage(iconCanvas(p.emoji),-12,-12,24,24)}else{ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h)}
+      ctx.restore()}
+    raf=parts.length?requestAnimationFrame(step):(ctx.clearRect(0,0,innerWidth,innerHeight),0);
+  });
+}
+function countUp(from,to){
+  const el=$("ledn");if(!el)return;if(reduce){el.textContent=String(to).padStart(3,"0");return}
+  const t0=performance.now(),dur=700;el.textContent=String(from).padStart(3,"0");
+  (function tick(t){const k=Math.min(1,(t-t0)/dur);el.textContent=String(Math.round(from+(to-from)*(1-Math.pow(1-k,3)))).padStart(3,"0");if(k<1)requestAnimationFrame(tick);else{$("led").classList.add("bump");SFX.coin()}})(t0);
+}
+function stampText(b,text,cls){
+  const s=document.createElement("div");s.className="stamp "+cls;s.setAttribute("aria-hidden","true");
+  s.innerHTML=[...text].map((ch,i)=>`<span style="animation-delay:${i*40}ms">${ch===" "?" ":esc(ch)}</span>`).join("");
+  b.appendChild(s);void s.offsetWidth;s.classList.add("go");setTimeout(()=>s.remove(),1800);
+}
+function celebrate(tier,from,to,missText){
+  const b=$("board");
+  if(!tier){b.classList.remove("miss");void b.offsetWidth;b.classList.add("miss");stampText(b,missText||"MISS!","sx");return}
+  countUp(from,to);
+  if(!reduce){const w=document.createElement("div");w.className="whiteflash";b.appendChild(w);setTimeout(()=>w.remove(),200);
+    const fp=document.createElement("div");fp.className="floatpts";fp.textContent="+"+(to-from);b.appendChild(fp);setTimeout(()=>fp.remove(),1400)}
+  stampText(b,tierName(tier)+"!","s"+tier);
+  if(tier>=3){b.classList.add(tier===4&&!reduce?"shake":"flash"+tier);if(tier===4&&!reduce)b.classList.add("flash4");setTimeout(()=>b.classList.remove("shake","flash3","flash4"),1500);if(!reduce)burst(tier)}
+}
+
+// ================= PIXEL REPLAY =================
+const RW=192,RH=80,GY=70;
+const HOME="#d7263d",AWAY="#1b75bc",SKINS=["#f1c27d","#8d5524","#c68642","#e0ac69"];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,seg=(k,a,b)=>clamp((k-a)/(b-a),0,1);
+const ease=t=>1-Math.pow(1-t,2);
+function arc(x0,y0,x1,y1,h,t){return{x:lerp(x0,x1,t),y:lerp(y0,y1,t)-h*4*t*(1-t)}}
+function R(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function line(c,x0,y0,x1,y1,col){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;c.fillStyle=col;for(let i=0;i<200;i++){c.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+// pose: stand | run | up | throw | reach | jump | kick | swing | flip
+function guy(c,x,o){
+  o=o||{};const y=GY-(o.lift||0),j=o.j||HOME,skin=o.skin||SKINS[0],pants=o.pants||"#f2f2f2",p=o.pose||"stand",f=o.f||0,X=Math.round(x);
+  c.save();
+  if(o.rot){c.translate(X,y-8);c.rotate(o.rot);c.translate(-X,-(y-8))}
+  // legs
+  if(p==="run"){if(f%2){R(c,X-3,y-5,2,4,pants);R(c,X+2,y-4,2,4,pants);R(c,X-4,y-1,2,1,"#222");R(c,X+3,y,2,1,"#222")}else{R(c,X-1,y-5,2,5,pants);R(c,X+1,y-5,2,5,pants);R(c,X-1,y,3,1,"#222")}}
+  else if(p==="jump"||p==="flip"){R(c,X-3,y-5,2,3,pants);R(c,X+1,y-5,2,3,pants)}
+  else if(p==="kick"){R(c,X-2,y-5,2,5,pants);line(c,X+1,y-5,X+6,y-7,pants);R(c,X+6,y-8,2,2,"#222")}
+  else{R(c,X-2,y-5,2,5,pants);R(c,X+1,y-5,2,5,pants);R(c,X-2,y,2,1,"#222");R(c,X+1,y,2,1,"#222")}
+  // torso + number stripe
+  R(c,X-3,y-11,6,6,j);R(c,X-1,y-10,2,2,"rgba(255,255,255,.75)");
+  // head + helmet/cap
+  R(c,X-2,y-15,4,4,skin);
+  if(o.hat)R(c,X-2,y-16,5,2,o.hat);
+  // arms
+  if(p==="up"||p==="jump"||p==="flip"){R(c,X-4,y-16,1,5,skin);R(c,X+3,y-16,1,5,skin)}
+  else if(p==="throw"){R(c,X-4,y-10,1,4,skin);line(c,X+3,y-11,X+1,y-16,skin)}
+  else if(p==="reach"||p==="swing"){R(c,X+3,y-10,4,1,skin);R(c,X-4,y-10,1,4,skin)}
+  else if(p==="run"){R(c,X-4,y-10+(f%2),1,3,skin);R(c,X+3,y-11+((f+1)%2),1,3,skin)}
+  else{R(c,X-4,y-11,1,5,skin);R(c,X+3,y-11,1,5,skin)}
+  c.restore();
+}
+const BALLS={
+  football:(c,x,y)=>{R(c,x-2,y-1,4,2,"#7b3f16");R(c,x-1,y-2,2,4,"#7b3f16");R(c,x-1,y-1,2,1,"#fff")},
+  basketball:(c,x,y)=>{R(c,x-1,y-2,3,4,"#f07c1b");R(c,x-2,y-1,5,2,"#f07c1b");R(c,x,y-1,1,2,"#5a2a07")},
+  hockey:(c,x,y)=>{R(c,x-1,y-1,3,2,"#111")},
+  baseball:(c,x,y)=>{R(c,x-1,y-1,3,3,"#fff");R(c,x,y,1,1,"#d33")},
+  soccer:(c,x,y)=>{R(c,x-1,y-2,3,4,"#fff");R(c,x-2,y-1,5,2,"#fff");R(c,x,y-1,1,1,"#111")}
+};
+let crowdSeed=[];for(let i=0;i<RW*3;i++)crowdSeed.push(Math.random());
+function crowd(c,cheer,time,bg){
+  R(c,0,0,RW,24,bg||"#1b2436");
+  const cols=["#d7263d","#1b75bc","#ffb627","#eef2f6","#2f9e6a","#8a5cf6"];
+  for(let i=0;i<RW/3;i++)for(let r=0;r<3;r++){const s=crowdSeed[i*3+r],hop=cheer&&((Math.floor(time*10)+i+r)%2)?1:0;
+    R(c,i*3+1,4+r*6-hop,2,2,SKINS[Math.floor(s*4)]);R(c,i*3+1,6+r*6-hop,2,3,cols[Math.floor(s*6)]);if(cheer&&s>.6)R(c,i*3+1,1+r*6-hop,1,2,SKINS[Math.floor(s*4)])}
+}
+const FIELD={
+  football(c,k){R(c,0,24,RW,RH-24,"#2f7d32");for(let x=8;x<176;x+=16)R(c,x,26,1,RH-26,"rgba(255,255,255,.55)");R(c,176,24,16,RH-24,"#1d5f8a");for(let i=0;i<4;i++)R(c,179+i*3,40,2,6,"rgba(255,255,255,.6)")},
+  basketball(c){R(c,0,24,RW,20,"#3a2c22");R(c,0,44,RW,RH-44,"#c8874a");for(let x=0;x<RW;x+=12)R(c,x,44,1,RH-44,"#b67638");R(c,96,44,1,RH-44,"#fff");R(c,140,44,1,RH-44,"#fff");
+    R(c,187,10,2,60,"#888");R(c,183,12,2,20,"#fff");R(c,184,18,1,6,"#d33");R(c,172,30,10,1,"#ff5a1f");for(let i=0;i<5;i++)for(let y=0;y<6;y++)if((i+y)%2)R(c,173+i*2,31+y,1,1,"#eee")},
+  hockey(c){R(c,0,24,RW,16,"#1b2436");R(c,0,40,RW,4,"#fff");R(c,0,43,RW,1,"#ffb627");R(c,0,44,RW,RH-44,"#e7f3fa");R(c,64,44,2,RH-44,"#2a6fdb");R(c,128,44,2,RH-44,"#2a6fdb");R(c,96,44,2,RH-44,"#d33");
+    R(c,176,56,1,15,"#d33");R(c,176,56,10,1,"#d33");R(c,185,56,1,15,"#999");for(let x=177;x<185;x+=2)for(let y=57;y<70;y+=2)R(c,x,y,1,1,"#bbb")},
+  baseball(c){R(c,0,24,RW,RH-24,"#3c8d3a");for(let x=0;x<RW;x+=16)R(c,x,24,8,RH-24,"#418f3e");R(c,0,GY,RW,4,"#b5793f");R(c,174,38,6,GY-38,"#1e4d2b");R(c,174,38,6,2,"#ffb627");
+    R(c,22,GY,5,2,"#fff");for(const x of [62,102,142])R(c,x,GY-1,4,2,"#fff");R(c,66,GY-2,10,2,"#b5793f")},
+  soccer(c){R(c,0,24,RW,RH-24,"#2f8a3c");for(let x=0;x<RW;x+=24)R(c,x,24,12,RH-24,"#349442");R(c,0,GY+1,RW,1,"rgba(255,255,255,.5)");
+    R(c,176,46,1,25,"#fff");R(c,176,46,12,2,"#fff");R(c,187,46,1,25,"#ccc");for(let x=178;x<187;x+=2)for(let y=49;y<70;y+=2)R(c,x,y,1,1,"rgba(255,255,255,.45)")}
+};
+const HAT={football:"#c9a227",hockey:"#222",baseball:HOME};
+// each scene: {score:k at which the play scores, draw(c,k,time)}
+const SCENES={
+football:[
+ {score:.5,draw(c,k,t){const f=Math.floor(t*10);const qb=70;const rb=k<.35?lerp(30,qb,k/.35):lerp(qb,150,ease(seg(k,.35,1)));
+   guy(c,qb,{pose:k>.25&&k<.45?"reach":"stand",hat:HAT.football});guy(c,rb,{pose:"run",f,hat:HAT.football,skin:SKINS[1]});
+   if(k<.35)BALLS.football(c,qb+3,GY-9);else BALLS.football(c,rb+3,GY-9)}},
+ {score:.62,draw(c,k,t){const f=Math.floor(t*10);const x=lerp(20,160,ease(k));R(c,120,24,1,RH-24,x>120?"#fff":"#ffd400");if(x>120){R(c,120,30,1,8,"#ff7a00");R(c,118,29,5,2,"#ff7a00")}
+   guy(c,85,{pose:"run",f:f+1,j:AWAY,hat:"#fff",skin:SKINS[2],lift:0});guy(c,x,{pose:"run",f,hat:HAT.football,lift:Math.abs(Math.sin(k*20))>.9?1:0});BALLS.football(c,x+3,GY-9)}},
+ {score:.75,draw(c,k,t){const f=Math.floor(t*10);const wr=lerp(100,160,Math.min(k,.75)/.75)+(k>.75?(k-.75)*60:0);guy(c,30,{pose:k<.3?"throw":"reach",hat:HAT.football});
+   guy(c,wr,{pose:k>.65&&k<.8?"up":"run",f,hat:HAT.football,skin:SKINS[1]});guy(c,wr-12,{pose:"run",f:f+1,j:AWAY,hat:"#fff"});
+   if(k<.3)BALLS.football(c,32,GY-17);else if(k<.75){const b=arc(32,GY-17,160,GY-16,30,seg(k,.3,.75));BALLS.football(c,b.x,b.y)}else BALLS.football(c,wr+3,GY-9)}},
+ {score:.82,draw(c,k,t){const f=Math.floor(t*10);const qb=k<.25?lerp(40,18,k/.25):18;guy(c,qb,{pose:k<.3?(k<.2?"run":"throw"):"reach",f,hat:HAT.football});
+   const jump=k>.6?Math.abs(Math.sin(t*9))*5:0;guy(c,170,{pose:k>.6?"jump":"run",f,j:AWAY,hat:"#fff",lift:jump});guy(c,186,{pose:k>.6?"jump":"run",f:f+1,j:AWAY,hat:"#fff",lift:jump*.8});
+   const cx=k<.82?lerp(150,179,seg(k,0,.82)):179;guy(c,cx,{pose:k>.65?"jump":"run",f,hat:HAT.football,skin:SKINS[1],lift:k>.7&&k<.9?7:0});
+   if(k<.3)BALLS.football(c,qb+1,GY-17);else if(k<.82){const b=arc(qb+1,GY-17,cx,GY-24,52,seg(k,.3,.82));BALLS.football(c,b.x,b.y)}else BALLS.football(c,cx+2,GY-(k<.9?24:16));
+   if(k>.82&&Math.floor(t*6)%2)R(c,176,24,16,3,"#ffb627")}}
+],
+basketball:[
+ {score:.72,draw(c,k){guy(c,130,{pose:k<.35?"up":k<.45?"jump":"up",lift:k>.33&&k<.45?2:0,j:HOME,pants:HOME});
+   if(k<.35)BALLS.basketball(c,131,GY-18);else if(k<.72){const b=arc(131,GY-18,177,29,20,seg(k,.35,.72));BALLS.basketball(c,b.x,b.y)}else BALLS.basketball(c,177,lerp(31,GY-2,seg(k,.72,.95)))}},
+ {score:.68,draw(c,k,t){const f=Math.floor(t*10);const x=lerp(80,166,ease(seg(k,0,.5)));const lift=k>.45&&k<.75?Math.sin(seg(k,.45,.75)*Math.PI)*16:0;
+   guy(c,120,{pose:"up",j:AWAY,pants:AWAY,skin:SKINS[1]});guy(c,x,{pose:k<.45?"run":"up",f,lift,j:HOME,pants:HOME});
+   if(k<.55)BALLS.basketball(c,x+3,GY-(k<.45?9+(f%2)*3:lift+18));else if(k<.68){const b=arc(x+2,GY-lift-18,177,29,4,seg(k,.55,.68));BALLS.basketball(c,b.x,b.y)}else BALLS.basketball(c,177,lerp(31,GY-2,seg(k,.68,.9)))}},
+ {score:.78,draw(c,k){guy(c,96,{pose:k<.3?"up":"jump",lift:k>.25&&k<.4?4:0,j:HOME,pants:HOME,skin:SKINS[2]});guy(c,110,{pose:"up",j:AWAY,pants:AWAY,lift:k>.25&&k<.4?3:0});
+   if(k<.3)BALLS.basketball(c,97,GY-18);else if(k<.78){const b=arc(97,GY-22,177,29,34,seg(k,.3,.78));BALLS.basketball(c,b.x,b.y)}else BALLS.basketball(c,177,lerp(31,GY-2,seg(k,.78,.95)))}},
+ {score:.85,draw(c,k,t){guy(c,12,{pose:k<.25?"up":"jump",lift:k>.2&&k<.35?5:0,j:HOME,pants:HOME,skin:SKINS[1]});
+   if(k<.25)BALLS.basketball(c,13,GY-18);else if(k<.85){const b=arc(13,GY-22,177,29,24,seg(k,.25,.85));BALLS.basketball(c,b.x,b.y)}else BALLS.basketball(c,177,lerp(31,GY-2,seg(k,.85,1)));
+   if(k>.8&&Math.floor(t*8)%2){R(c,183,12,2,20,"#ff2a2a");R(c,0,24,RW,2,"#ff2a2a")}}}
+],
+hockey:[
+ {score:.6,draw(c,k){const x=lerp(120,142,seg(k,0,.35));guy(c,x,{pose:"reach",hat:HAT.hockey});line(c,x+3,GY-9,x+8,GY,"#6b4a2b");guy(c,181,{pose:"stand",j:AWAY,hat:"#fff",pants:AWAY,lift:0});
+   if(k<.35)BALLS.hockey(c,x+9,GY);else{const p=seg(k,.35,.6);BALLS.hockey(c,lerp(x+9,182,p),k<.6?GY-p*6:GY-6+seg(k,.6,.8)*6)}}},
+ {score:.58,draw(c,k){const x=lerp(96,124,seg(k,0,.35));guy(c,x,{pose:k<.3?"stand":"reach",hat:HAT.hockey,skin:SKINS[2]});line(c,x+3,GY-9,k<.3?x+6:x+9,k<.3?GY:GY-2,"#6b4a2b");guy(c,180,{pose:"jump",j:AWAY,pants:AWAY,hat:"#fff",lift:k>.4?3:0});
+   if(k<.35)BALLS.hockey(c,x+8,GY);else{const p=seg(k,.35,.58);BALLS.hockey(c,lerp(x+9,183,p),lerp(GY,GY-10,p))}}},
+ {score:.55,draw(c,k){guy(c,70,{pose:"reach",hat:HAT.hockey,skin:SKINS[1]});line(c,73,GY-9,78,GY,"#6b4a2b");guy(c,130,{pose:k<.42?"throw":"reach",hat:HAT.hockey});
+   if(k<.42)line(c,132,GY-15,124,GY-22,"#6b4a2b");else line(c,133,GY-9,140,GY,"#6b4a2b");guy(c,181,{pose:"stand",j:AWAY,pants:AWAY,hat:"#fff"});
+   if(k<.1)BALLS.hockey(c,79,GY);else if(k<.42)BALLS.hockey(c,lerp(79,138,seg(k,.1,.42)),GY);else{const p=seg(k,.42,.55);BALLS.hockey(c,lerp(140,183,p),lerp(GY,GY-11,p))}}},
+ {score:.5,draw(c,k,t){const x=lerp(86,104,seg(k,0,.3));guy(c,x,{pose:k>.2&&k<.4?"throw":"reach",hat:HAT.hockey,skin:SKINS[3]});
+   if(k>.2&&k<.4)line(c,x+1,GY-15,x-6,GY-26,"#6b4a2b");else line(c,x+3,GY-9,x+10,GY,"#6b4a2b");
+   guy(c,181,{pose:k>.45?"jump":"stand",j:AWAY,pants:AWAY,hat:"#fff",lift:k>.45?2:0});
+   if(k<.4)BALLS.hockey(c,x+11,GY);else{const p=seg(k,.4,.5);BALLS.hockey(c,lerp(x+11,184,p),lerp(GY,GY-12,p));if(k<.5)for(let i=1;i<6;i++)R(c,lerp(x+11,184,p)-i*4,lerp(GY,GY-12,p)+i*.3,2,1,"rgba(255,255,255,.7)")}
+   if(k>.5&&Math.floor(t*8)%2){R(c,179,48,4,4,"#ff2a2a");R(c,178,47,6,1,"#ffb627")}}}
+],
+baseball:[
+ {score:.7,draw(c,k,t){bb(c,k,t,.7,64,(c,p)=>{const x=lerp(26,120,p);return{x,y:GY-1-Math.abs(Math.sin(p*9))*6*(1-p)}})}},
+ {score:.78,draw(c,k,t){bb(c,k,t,.78,104,(c,p)=>{const b=arc(26,GY-10,160,GY-2,14,Math.min(p*1.4,1));return p<.72?b:{x:lerp(160,172,(p-.72)/.28),y:GY-1}})}},
+ {score:.84,draw(c,k,t){bb(c,k,t,.84,144,(c,p)=>{if(p<.55){const b=arc(26,GY-10,173,GY-30,22,p/.55);return b}return arc(173,GY-30,150,GY-1,6,(p-.55)/.45)})}},
+ {score:.6,draw(c,k,t){bb(c,k,t,.6,null,(c,p)=>arc(26,GY-10,214,10,58,p));if(k>.6){const q=seg(k,.6,1);for(const [fx,fy,col] of [[120,14,"#ffb627"],[160,10,"#3fa7d6"],[90,18,"#b07cf2"]]){const rr=q*14;for(let a=0;a<8;a++)R(c,fx+Math.cos(a*.785)*rr,fy+Math.sin(a*.785)*rr*.7,2,2,col)}}}}
+],
+soccer:[
+ {score:.55,draw(c,k){guy(c,120,{pose:k<.1?"kick":"stand",j:HOME,skin:SKINS[1]});guy(c,166,{pose:k>.36&&k<.46?"kick":"stand",j:HOME});guy(c,184,{pose:k>.45?"jump":"up",j:"#ffb627",pants:"#222",lift:k>.45?2:0});
+   if(k<.36)BALLS.soccer(c,lerp(124,170,seg(k,.05,.36)),GY-1);else BALLS.soccer(c,lerp(170,182,seg(k,.4,.55)),GY-1)}},
+ {score:.62,draw(c,k){guy(c,90,{pose:k<.12?"kick":"stand",j:HOME,skin:SKINS[2]});const lift=k>.38&&k<.62?Math.sin(seg(k,.38,.62)*Math.PI)*9:0;guy(c,160,{pose:lift?"jump":"stand",lift,j:HOME});guy(c,150,{pose:lift?"jump":"stand",lift:lift*.6,j:AWAY,skin:SKINS[1]});
+   guy(c,184,{pose:"up",j:"#ffb627",pants:"#222"});
+   if(k<.5){const b=arc(94,GY-2,160,GY-24,30,seg(k,.1,.5));BALLS.soccer(c,b.x,b.y)}else{const p=seg(k,.5,.62);BALLS.soccer(c,lerp(160,183,p),lerp(GY-24,GY-12,p))}}},
+ {score:.52,draw(c,k){guy(c,136,{pose:k>.36&&k<.48?"kick":"stand",lift:k>.36&&k<.48?2:0,j:HOME,skin:SKINS[3]});guy(c,184,{pose:k>.42?"jump":"stand",j:"#ffb627",pants:"#222",lift:k>.42?4:0});
+   if(k<.42){const b=arc(100,30,142,GY-9,-6,seg(k,0,.42));BALLS.soccer(c,b.x,b.y)}else{const p=seg(k,.42,.52);BALLS.soccer(c,lerp(142,183,p),lerp(GY-9,GY-16,p))}}},
+ {score:.56,draw(c,k){guy(c,80,{pose:k<.12?"kick":"stand",j:HOME,skin:SKINS[1]});const p=seg(k,.32,.62);const lift=Math.sin(p*Math.PI)*16;guy(c,150,{pose:p>0&&p<1?"flip":"stand",lift,rot:p<1?p*Math.PI*1.1:0,j:HOME});
+   guy(c,184,{pose:"jump",j:"#ffb627",pants:"#222",lift:k>.5?5:0});
+   if(k<.46){const b=arc(84,GY-2,152,GY-30,26,seg(k,.1,.46));BALLS.soccer(c,b.x,b.y)}else{const q=seg(k,.46,.56);BALLS.soccer(c,lerp(152,184,q),lerp(GY-30,GY-22,q))}}}
+]};
+function bb(c,k,t,score,base,path){ // shared baseball scene
+  const f=Math.floor(t*10);guy(c,80,{pose:k<.08?"throw":"reach",j:AWAY,hat:AWAY,skin:SKINS[2],pants:"#ddd"});
+  const hit=k>=.25,run=seg(k,.3,score),bx=base==null?lerp(24,64,seg(k,.3,1)):lerp(24,base,ease(run));
+  guy(c,bx,{pose:hit&&(base==null?k>.3:run<1&&k>.3)?"run":(hit?"stand":"stand"),f,hat:HAT.baseball,skin:SKINS[1]});
+  if(!hit||k<.3){if(k<.25)line(c,bx+1,GY-11,bx-3,GY-19,"#c59a5b");else line(c,bx+3,GY-10,bx+11,GY-11,"#c59a5b")}
+  if(k<.25){const b=arc(78,GY-11,30,GY-9,2,seg(k,.05,.25));BALLS.baseball(c,b.x,b.y)}else{const p=seg(k,.25,base==null?.62:score-.02);if(p<1||base!=null){const b=path(c,p);BALLS.baseball(c,b.x,b.y)}}
+}
+let replayRAF=0;
+function playReplay(cv,sp,tier,onScore,instant){
+  const c=cv.getContext("2d");const sc=SCENES[sp][tier-1];const DUR=2600;let fired=false;cancelAnimationFrame(replayRAF);
+  const frame=(k,time)=>{c.clearRect(0,0,RW,RH);const cheer=k>=sc.score;crowd(c,cheer,time);FIELD[sp](c,k);sc.draw(c,k,time)};
+  if(instant){frame(1,0);return}
+  const t0=performance.now();
+  (function step(now){const el=now-t0,k=Math.min(1,el/DUR);frame(k,el/1000);
+    if(!fired&&k>=sc.score){fired=true;onScore&&onScore()}
+    if(el<DUR+900)replayRAF=requestAnimationFrame(step);else frame(1,el/1000)})(t0);
+}
+
+// ================= SOUND =================
+let AC=null;let muted=store.get("longshot:mute")===true;
+function ac(){if(muted)return null;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();return AC}catch(e){return null}}
+function tone(f,at,d,type,v,f2){const a=ac();if(!a)return;const t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type||"square";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.setValueAtTime(v,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+function noise(at,d,v,freq,ftype,swell){const a=ac();if(!a)return;const t=a.currentTime+at,n=Math.floor(a.sampleRate*d),buf=a.createBuffer(1,n,a.sampleRate),ch=buf.getChannelData(0);for(let i=0;i<n;i++)ch[i]=Math.random()*2-1;
+  const src=a.createBufferSource();src.buffer=buf;const fl=a.createBiquadFilter();fl.type=ftype||"bandpass";fl.frequency.value=freq||1000;fl.Q.value=.8;const g=a.createGain();
+  if(swell){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+d*.3);g.gain.linearRampToValueAtTime(0,t+d)}else{g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d)}
+  src.connect(fl).connect(g).connect(a.destination);src.start(t)}
+const SFX={
+  hit:{football:()=>{tone(90,0,.12,"sine",.35,50);noise(0,.08,.25,500,"lowpass")},basketball:()=>{noise(0,.3,.25,4000,"highpass",true)},hockey:()=>{noise(0,.06,.5,1800);tone(160,0,.06,"square",.12,80)},
+       baseball:()=>{noise(0,.05,.6,2500);tone(1400,0,.03,"square",.15)},soccer:()=>{tone(120,0,.1,"sine",.4,60);noise(0,.06,.2,800,"lowpass")}},
+  tier(t){
+    if(t===1){tone(2100,0,.12,"sine",.07);tone(2100,.16,.18,"sine",.07);noise(0,.6,.04,900,"bandpass",true)}
+    if(t===2){[523,659,784].forEach((f,i)=>tone(f,i*.1,.12,"square",.06));tone(1047,.3,.3,"square",.06);noise(0,1.2,.08,900,"bandpass",true)}
+    if(t===3){[392,523,659,784].forEach((f,i)=>tone(f,i*.13,.13,"triangle",.12));tone(659,.55,.12,"triangle",.12);tone(784,.7,.45,"triangle",.12);noise(0,2,.16,800,"bandpass",true)}
+    if(t===4){for(const s of [0,.55])[233,277,349].forEach(f=>tone(f,s,.45,"sawtooth",.05));tone(466,1.1,.8,"sawtooth",.05);noise(0,3,.24,700,"bandpass",true);noise(.2,2.6,.1,2500,"bandpass",true)}
+  },
+  miss(){tone(140,0,.45,"sawtooth",.08);tone(147,0,.45,"square",.05)},
+  nope(){tone(196,0,.12,"square",.07);tone(147,.1,.18,"square",.07)},
+  coin(){tone(988,0,.08,"square",.06);tone(1319,.08,.25,"square",.06)},
+  tick(sec){const hi=sec<=2;tone(hi?1500:1100,0,.035,"square",hi?.09:.06);noise(0,.03,hi?.18:.12,5000,"highpass");if(hi)tone(hi?1500:1100,.12,.03,"square",.06)}
+};
+function setMute(m){muted=m;store.set("longshot:mute",m);const b=$("mute");if(b){b.textContent=m?"SOUND OFF":"SOUND ON";b.setAttribute("aria-pressed",String(!m))}if(!m)ac()}
+
+// ================= AUTOCORRECT =================
+function levFull(a,b){const m=a.length,n=b.length;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function suggest(list,raw){
+  const g=norm(raw);if(g.length<3)return null;const gl=g.split(" ").pop();let best=null,bs=1;
+  for(const x of list)for(const k of x.keys){
+    const d1=levFull(g,k)/Math.max(g.length,k.length);
+    const d2=k.split(" ").length===1&&g.includes(" ")?levFull(gl,k)/Math.max(gl.length,k.length):1;
+    const sc=Math.min(d1,d2);if(sc<bs){bs=sc;best=x}}
+  return bs<=.4?best:null;
+}
+
+let fresh=null,roundCard=false;
+const LIMIT=20;let tick=0;
+const multFor=el=>el<5?2:el<10?1.5:el<15?1.25:1;
+const elapsed=()=>state.qStart?(Date.now()-state.qStart)/1000:0;
+function stopClock(){clearInterval(tick);tick=0}
+function startClock(){
+  stopClock();if(!state.qStart){state.qStart=Date.now();persist()}
+  let lastSec=null;
+  const upd=()=>{const el=elapsed(),left=Math.max(0,LIMIT-el),f=$("tfill");if(!f)return stopClock();
+    const sec=Math.ceil(left);if(lastSec!==null&&sec!==lastSec&&sec<=5&&sec>0)SFX.tick(sec);lastSec=sec;
+    f.style.width=(left/LIMIT*100)+"%";f.className=left<=5?"low":"";
+    $("tleft").textContent=Math.ceil(left)+"s";$("tleft").classList.toggle("hurry",left<=5&&left>0&&!reduce);const m=multFor(el);$("tmult").textContent=left>0?"×"+m:"×0";$("tmult").dataset.m=m;
+    if(left<=0){stopClock();timeUp()}};
+  upd();tick=setInterval(upd,100);
+}
+function wrongGuess(v){
+  const w=state.wrongs||(state.wrongs=[]);const n=$("note"),inp=$("guess");
+  if(w.some(x=>norm(x)===norm(v))){n.className="note warn";n.textContent="Already tried that one. Keep going!";inp.select();return}
+  w.push(v);persist();SFX.nope();const b=$("board");b.classList.remove("miss");void b.offsetWidth;b.classList.add("miss");
+  n.className="note warn";n.innerHTML=`NOPE! TRY AGAIN.<span class="tried">${w.map(x=>`<s>${esc(x)}</s>`).join("")}</span>`;
+  inp.value="";inp.focus();
+}
+function timeUp(){ac();SFX.miss();const before=total(state);const w=state.wrongs||[];state.picks[state.i]={guess:w.length?w[w.length-1]:"",name:null,tier:0,pts:0,timeout:true,tries:w.length};state.phase="reveal";persist();fresh={tier:0,before};render();celebrate(0,0,0,"TIME UP!")}
+function lockIn(v,m,el){
+  const list=null;const before=total(state);
+  stopClock();if(el==null)el=elapsed();const mult=multFor(el);
+  state.picks[state.i]=m?{guess:v,name:m.name,tier:m.tier,base:PTS[m.tier],mult,secs:Math.round(el*10)/10,pts:Math.round(PTS[m.tier]*mult),tries:(state.wrongs||[]).length}:{guess:v,name:null,tier:0,pts:0};state.phase="reveal";persist();
+  fresh={tier:m?m.tier:0,before};render();
+  if(!m){SFX.miss();celebrate(0);return}
+  const led=$("ledn");if(led)led.textContent=String(before).padStart(3,"0");
+  const go=()=>{SFX.hit[qsp]();SFX.tier(m.tier);celebrate(m.tier,before,total(state))};
+  if(reduce)go();else playReplay($("rp"),qsp,m.tier,go);
+}
+function render(){
+  renderTabs();renderLegend();
+  const b=$("board");
+  if(state.phase==="done")return renderFinal();
+  const cur=Q(state.i);qsp=cur.sp;renderLegend();const q=cur.q;const list=parse(q);
+  let body=`<div class="q"><div class="cat">ROUND ${state.i+1}/5 ▶ ${sport==="mixed"?BANK[qsp].name.toUpperCase()+" · ":""}${esc(q.c)}</div><h2 class="prompt">${esc(q.p)}</h2>`;
+  if(state.phase==="ask"){
+    body+=`<div class="meta">${list.length} right answers on the board. Wrong? Keep guessing until the buzzer.</div>
+    <div class="timer" aria-label="Time left"><div class="tbar"><i id="tfill"></i></div><span id="tleft">20s</span><span class="mult" id="tmult" data-m="2">×2</span></div>
+    <p class="note" id="note">${(state.wrongs||[]).length?`Keep guessing!<span class="tried">${state.wrongs.map(x=>`<s>${esc(x)}</s>`).join("")}</span>`:""}</p>
+    <form id="f" autocomplete="off"><input type="text" id="guess" placeholder="> TYPE YOUR ANSWER" aria-label="Your answer" autocapitalize="words" spellcheck="false"><button class="btn" type="submit">LOCK IN</button></form>
+    <div class="row"><button class="btn ghost" id="pass" type="button">GIVE UP</button></div>`;
+  }else{
+    const p=state.picks[state.i];
+    if(p.tier)body+=`<div class="replay"><div class="rhead"><span>INSTANT REPLAY</span><button class="rbtn" id="rp-again" type="button">REPLAY</button></div><canvas id="rp" width="192" height="80" aria-label="Pixel replay of a ${tierName(p.tier)}"></canvas></div>`;
+    body+= p.tier
+      ? `<div class="result pop"><span class="badge b${p.tier}">${tierName(p.tier)}</span><b>${esc(p.name)}</b><span class="pts">+${p.pts}${p.mult?`<small>${p.base} × ${p.mult} · ${p.secs}s${p.tries?` · ${p.tries} miss${p.tries>1?"es":""}`:""}</small>`:""}</span></div>`
+      : `<div class="result pop"><span class="badge bx">${p.timeout?"Time's up":p.guess?"Miss":"Pass"}</span><b>${p.guess?esc(p.guess):p.timeout?"The clock ran out":"No answer"}</b><span class="pts">+0</span></div>`;
+    body+=`<div class="reveal"><h3>ALL ${list.length} ANSWERS ON THE BOARD</h3><div class="chips">${[...list].sort((a,b)=>b.tier-a.tier).map(x=>`<span class="chip${x.name===p.name?" you":""}"><i style="background:var(--t${x.tier})"></i>${esc(x.name)}</span>`).join("")}</div></div>
+    <div class="row"><button class="btn" id="next" type="button">${state.i===4?"FINAL SCORE ▶":"NEXT ROUND ▶"}</button></div>`;
+  }
+  b.innerHTML=strip()+body+"</div>";
+  if(state.phase==="ask"){
+    const inp=$("guess");inp.focus({preventScroll:true});
+    $("f").onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v){$("note").className="note warn";$("note").textContent="Type an answer first, or press Pass.";return}
+      ac();const el=elapsed();
+      const m=match(list,v);
+      if(m)return lockIn(v,m,el);
+      const g=norm(v);const shared=list.filter(x=>x.keys[0].split(" ").pop()===g);if(shared.length>1){$("note").className="note warn";$("note").textContent="More than one answer fits that name. Add a first name.";return}
+      const sg=suggest(list,v);
+      if(sg){$("note").className="note sug";$("note").innerHTML=`<span>Did you mean <b>${esc(sg.name)}</b>?</span><span class="row"><button class="btn small" id="sy" type="button">Yes, that's it</button><button class="btn ghost small" id="sn" type="button">No, try again</button></span>`;
+        stopClock();const pauseAt=Date.now();const resume=()=>{state.qStart+=Date.now()-pauseAt;persist()};
+        $("sy").onclick=()=>{resume();lockIn(v,sg,el)};$("sn").onclick=()=>{resume();wrongGuess(v);startClock()};$("sy").focus();return}
+      wrongGuess(v)};
+    if(roundCard&&!reduce&&!state.qStart){roundCard=false;const rc=document.createElement("div");rc.className="roundcard";rc.textContent="ROUND "+(state.i+1);b.appendChild(rc);setTimeout(()=>rc.remove(),1000);setTimeout(()=>{if(state.phase==="ask")startClock()},900)}else{roundCard=false;startClock()}
+    $("pass").onclick=()=>{ac();SFX.miss();stopClock();state.picks[state.i]={guess:"",name:null,tier:0,pts:0};state.phase="reveal";persist();render();celebrate(0,0,0,"PASS")};
+  }else{
+    const p=state.picks[state.i];
+    if(p.tier){const cv=$("rp");playReplay(cv,qsp,p.tier,null,!fresh||reduce);$("rp-again").onclick=()=>{ac();playReplay(cv,qsp,p.tier,()=>{SFX.hit[qsp]();SFX.tier(p.tier)})}}
+    fresh=null;
+    $("next").onclick=()=>{ac();if(state.i===4){state.phase="done"}else{state.i++;state.phase="ask";state.qStart=null;state.wrongs=[];roundCard=true}persist();render()};
+  }
+}
+function rankFor(t){return t>=650?"Hall of Famer":t>=400?"All-Star":t>=220?"Starter":t>=90?"Role player":"Rookie"}
+function shareText(){
+  const sq={0:"⬛",1:"⬜",2:"🟦",3:"🟪",4:"🟨"};
+  return `LONG SHOT · ${INFO(sport).name} · ${dayKey}\n${state.picks.map(p=>sq[p.tier]).join("")}  ${total(state)} pts`;
+}
+function renderFinal(){
+  const t=total(state);let newHi=false;
+  if(!state.practice){const k="longshot:best:"+sport,b=store.get(k)||0;if(t>b){store.set(k,t);newHi=b>0||t>0;$("hiscore").textContent=String(t).padStart(5,"0")}}
+  $("board").innerHTML=strip()+`<div class="final pop">
+    <div class="cat">${state.practice?"PRACTICE ROUND":"FINAL SCORE"} ▶ ${INFO(sport).name.toUpperCase()}</div>
+    <div class="big">${String(t).padStart(4,"0")}</div><p class="rank">RANK: ${rankFor(t).toUpperCase()}</p>${newHi?'<div class="newhi">★ NEW HI-SCORE ★</div>':""}
+    <ol class="recap">${state.picks.map((p,i)=>{const {sp,q}=Q(i);return `<li><span class="badge ${p.tier?"b"+p.tier:"bx"}">${p.tier?tierName(p.tier,sp):p.timeout?"Time":p.guess?"Miss":"Pass"}</span><span class="p"><strong>${p.name?esc(p.name):p.guess?esc(p.guess):"No answer"}</strong><span>${esc(q.p)}</span></span><span class="n">+${p.pts}</span></li>`}).join("")}</ol>
+    <pre class="share" id="share">${esc(shareText())}</pre>
+    <div class="row"><button class="btn" id="copy" type="button">COPY RESULT</button><button class="btn ghost" id="again" type="button">PLAY AGAIN</button></div>
+    <p class="note" id="cnote"></p></div>`;
+  $("copy").onclick=()=>{const txt=shareText();const done=()=>{$("cnote").textContent="Copied. Paste it in the group chat."};
+    try{navigator.clipboard.writeText(txt).then(done,()=>{selectShare();$("cnote").textContent="Copy blocked here. The text is selected, so press Ctrl+C or Cmd+C."})}catch(e){selectShare()}};
+  $("again").onclick=()=>{const idx=pickSet(sport,rng(Date.now()+"x"));state={set:idx,i:0,picks:[],phase:"ask",practice:true};render()};
+}
+function selectShare(){const r=document.createRange();r.selectNodeContents($("share"));const s=getSelection();s.removeAllRanges();s.addRange(r)}
+
+$("mute").onclick=()=>setMute(!muted);setMute(muted);
+load(sport);
+</script>
+
+</body>
+</html>
