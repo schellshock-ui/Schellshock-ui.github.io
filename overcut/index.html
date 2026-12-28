@@ -11,7 +11,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,75..125,400..900;1,75..125,400..900&display=swap" rel="stylesheet">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>/* say what went wrong instead of loading forever */
+window.bootFail=function(m){var t=document.getElementById('loadTxt');if(!t||window.__apex)return;var g=null;try{var c=document.createElement('canvas');g=c.getContext('webgl2')}catch(e){}
+t.textContent=g?'The game could not load. Check your connection and reload. ('+m+')':'This browser has 3D graphics turned off, so the game cannot run here. Try Safari or Chrome on your phone or computer.'};
+addEventListener('error',function(e){bootFail(e.message||((e.target&&(e.target.src||e.target.href)||'file').split('/').pop()+' is missing'))},true);addEventListener('unhandledrejection',function(e){bootFail(String(e.reason&&e.reason.message||e.reason))});</script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <style>
 /* deep petrol panels, white type, one mint accent; purple, green and yellow only ever mean timing or flags */
 :root{--ink:#f2f7f6;--dim:#92a9a9;--bg:#061113;--plate:rgba(6,19,22,.82);--solid:#0b1d20;--line:rgba(190,230,226,.13);--fill:rgba(190,230,226,.08);--acc:#38d6b4;--accink:#03201a;--warm:#e8a05c;--bad:#ff6a57;--yel:#ffd23c;--grn:#2fc971;--pur:#b46bff;--blu:#4b8dff;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
