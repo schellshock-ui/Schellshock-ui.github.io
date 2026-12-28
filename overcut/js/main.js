@@ -38,9 +38,10 @@ import { Hud, fmtTime } from './hud.js';
 const $ = (id) => document.getElementById(id);
 const TEST = !!window.__TEST;
 const coarse = matchMedia('(pointer:coarse)').matches;
+const onTv = /smart-?tv|smarttv|tizen|web0s|webos|hbbtv|netcast|viera|bravia|googletv|google tv|android tv|aft[a-z]|crkey|roku|appletv/i.test(navigator.userAgent);      // browsers built into a TV have very little graphics power
 
 // ------------------------------------------------------------------ settings
-const defaults = { laps: 5, grid: 12, diff: 'Rookie', tyre: 'medium', gears: 'Auto', time: 16.2, quality: coarse ? 'Medium' : 'High', team: 0, sound: 'on', nextTyre: 'medium', cam: 0, track: 0, weather: 'Dry', assist: 'Full', steering: 'Normal', braking: '', crLaps: 0, cars: 20, tab: 'quick', career: null, look2: 0, sec: 'race', quali: 'on', safety: 'on', damage: 'Full', line: 'auto', units: /^en-(US|GB)/.test(navigator.language || '') ? 'mph' : 'km/h', engineer: 'on', voice: 'natural', chal: 0, medals: {}, slide: 'Full', rewind: '3', sim: 'on', res: 'Sharp', clock: 'off', daily: null, dName: '', formation: 'off', adapt: 'off', redflag: 'on', comment: 'on', tvpit: 'on', autohl: 'on', cockpit: 'Eye', talk: 1, spotter: 'on', intro: 'on', fps: 'on', livOn: 'off', livPat: 0, livFin: 'Metallic', liv: { c1: '#1b2cff', c2: '#0a0d14', c3: '#ff5a1f', name: 'OVERCUT', no: 77 }, stewards: 'on', drsMode: 'Auto', tilt: 'off', heli: 'on', tags: 'on', ersMode: 1, ghostSrc: 'mine', setup: { wing: 5, susp: 5, bias: 5 }, rec: null };
+const defaults = { laps: 5, grid: 12, diff: 'Rookie', tyre: 'medium', gears: 'Auto', time: 16.2, quality: coarse ? 'Medium' : 'High', team: 0, sound: 'on', nextTyre: 'medium', cam: 0, track: 0, weather: 'Dry', assist: 'Full', steering: 'Normal', braking: '', crLaps: 0, cars: 20, tab: 'quick', career: null, look2: 0, sec: 'race', quali: 'on', safety: 'on', damage: 'Full', line: 'auto', units: /^en-(US|GB)/.test(navigator.language || '') ? 'mph' : 'km/h', engineer: 'on', voice: 'natural', chal: 0, medals: {}, slide: 'Full', rewind: '3', sim: 'on', res: 'Sharp', perf: onTv ? 'Smooth' : 'Normal', tuned: null, clock: 'off', daily: null, dName: '', formation: 'off', adapt: 'off', redflag: 'on', comment: 'on', tvpit: 'on', autohl: 'on', cockpit: 'Eye', talk: 1, spotter: 'on', intro: 'on', fps: 'on', livOn: 'off', livPat: 0, livFin: 'Metallic', liv: { c1: '#1b2cff', c2: '#0a0d14', c3: '#ff5a1f', name: 'OVERCUT', no: 77 }, stewards: 'on', drsMode: 'Auto', tilt: 'off', heli: 'on', tags: 'on', ersMode: 1, ghostSrc: 'mine', setup: { wing: 5, susp: 5, bias: 5 }, rec: null };
 let settings = { ...defaults }, hadLocal = false;
 try { const t = localStorage.getItem('apexgp.settings2'); hadLocal = !!t; Object.assign(settings, JSON.parse(t || '{}')); } catch (e) { /* storage unavailable */ }
 { const d = window.claude && window.claude.hot && window.claude.hot.data; if (d && d.stamp && d.stamp > (settings.stamp || 0)) { Object.assign(settings, d); hadLocal = true; } }
@@ -68,7 +69,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.25, 3000);
-let quality = QUALITY[settings.quality] || QUALITY.Medium;
+const pickQuality = () => (settings.perf === 'Smooth' ? { ...QUALITY.Low, dpr: 1 } : QUALITY[settings.quality] || QUALITY.Medium);
+let quality = pickQuality();
 let composer = null, bloom = null, resScale = 1;
 
 function buildComposer() {
@@ -82,7 +84,7 @@ function buildComposer() {
 const RES = { Standard: 0, Sharp: 2.1, Max: 3 };      // sharpness on phones with a dense screen; autoTune still eases it down when a race runs slow
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.max(quality.dpr, RES[settings.res] || 0)) * resScale);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Math.max(quality.dpr, settings.perf === 'Smooth' ? 0 : RES[settings.res] || 0)) * resScale);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.far = quality.far; camera.updateProjectionMatrix();
   if (composer) composer.setSize(w, h, renderer.getPixelRatio());
@@ -138,7 +140,7 @@ async function boot() {
   bindUi();
   showMenu();
   cloud = new Cloud(() => settings, (got) => {
-    const keep = { quality: settings.quality, units: settings.units, sound: settings.sound }; pending = { ...got, ...keep }; if (state.mode === 'menu' || state.title) showMenu(); try { localStorage.setItem('apexgp.settings2', JSON.stringify({ ...settings, ...(pending || {}) })); } catch (e) { /* fine */ }
+    const keep = { quality: settings.quality, res: settings.res, perf: settings.perf, tuned: settings.tuned, units: settings.units, sound: settings.sound }; pending = { ...got, ...keep }; if (state.mode === 'menu' || state.title) showMenu(); try { localStorage.setItem('apexgp.settings2', JSON.stringify({ ...settings, ...(pending || {}) })); } catch (e) { /* fine */ }
   }, (st) => { $('saveState').textContent = st === 'cloud' ? 'Progress is saved to your Claude account' : 'Progress is saved on this device'; });
   cloud.after = () => { if (cloud.owner && !settings.giftA) offerRestore(); }; cloud.start(hadLocal);
   if (TEST) $('loading').hidden = true; else { state.title = true; stepFrame(0.016); $('bar').hidden = true; $('loadTxt').hidden = true; $('enter').hidden = false; }
@@ -157,7 +159,7 @@ function bindSaveCode() {
   });
   box.addEventListener('input', () => { ready = null; $('svLoad').textContent = 'Load code'; say(''); });
   $('svLoad').addEventListener('click', async () => {
-    if (ready) { const s = ready; ready = null; for (const k of ['quality', 'res', 'sound']) s[k] = settings[k]; s.tilt = 'off'; pending = s; showMenu(); settings.stamp = Date.now(); save(); if (cloud) cloud.push(); box.value = ''; $('svLoad').textContent = 'Load code'; say('Loaded. Your career is ready.'); return; }
+    if (ready) { const s = ready; ready = null; for (const k of ['quality', 'res', 'sound', 'perf', 'tuned']) s[k] = settings[k]; s.tilt = 'off'; pending = s; showMenu(); settings.stamp = Date.now(); save(); if (cloud) cloud.push(); box.value = ''; $('svLoad').textContent = 'Load code'; say('Loaded. Your career is ready.'); return; }
     const s = await readCode(box.value); if (!s) { say(box.value.trim() ? 'That code is not complete. Copy it again and paste all of it.' : 'Paste a save code in the box first.'); return; }
     ready = s; const c = s.career; say(`${c ? `This code has a career with ${(c.cash || 0).toLocaleString()} credits. ` : ''}It replaces the career and settings here. Tap Replace mine to load it.`); $('svLoad').textContent = 'Replace mine';
   });
@@ -240,10 +242,10 @@ function setupRace() {
 }
 
 function setQuality(name) {
-  settings.quality = name; quality = QUALITY[name]; resScale = 1; Object.assign(tune, { slow: 0, good: 0, cap: 1, tier: 0 });
+  settings.quality = name; quality = pickQuality(); const known = settings.tuned && settings.tuned.k === tuneKey() ? settings.tuned : null; resScale = known ? known.s : 1; Object.assign(tune, { slow: 0, good: 0, cap: known ? Math.min(1, known.s + 0.09) : 1, tier: known ? known.t : 0 });
   sky.setShadowQuality(quality.shadow);
   for (const t of [track.roadMat.map, track.roadMat.normalMap]) { t.anisotropy = quality.aniso; t.needsUpdate = true; }
-  buildComposer(); resize(); save();
+  buildComposer(); resize(); if (tune.tier) setTier(tune.tier); save();
 }
 
 // ------------------------------------------------------------------ menus
@@ -318,7 +320,7 @@ function bindUi() {
     const key = el.dataset.key;
     marks.push(seg(el, () => settings[key], (v) => {
       settings[key] = /^\d+$/.test(v) ? +v : v; save();
-      if (key === 'quality' || key === 'res') setQuality(settings.quality);
+      if (key === 'quality' || key === 'res' || key === 'perf') setQuality(settings.quality);
       else if (key === 'sound') { audio.on = voice.on = v === 'on'; audio.setVolume(0.8); }
       else if (key === 'nextTyre') { race.player.nextCompound = v; const q = race.player; if (state.mode === 'race' && !race.solo && race.state === 'race' && !q.autoPit && !q.inPit) { q.pitRequest = true; hud.message('Pitting at the end of this lap for ' + ({ inter: 'intermediate' }[v] || v) + ' tyres', 4000); } else if (state.mode === 'race' && !race.solo) hud.message('Next stop: ' + ({ inter: 'intermediate' }[v] || v) + ' tyres', 3000); }
       else if (key === 'weather') { const wetNow = v === 'Rain' || v === 'Storm'; if (wetNow === isSlick(settings.tyre)) settings.tyre = wetNow ? 'inter' : 'medium'; for (const m of marks) m(); setupRace(); }
@@ -926,10 +928,15 @@ function frame(t) {
 // Keeps the frame rate up without flicker: sharpness first, then the costly effects. It only climbs back after a long
 // smooth spell, and never to a level that already proved too slow.
 const tune = { slow: 0, good: 0, cap: 1, tier: 0 };
+const tuneKey = () => [settings.quality, settings.res, settings.perf].join();
+function setTier(n) { tune.tier = n; if (composer) composer.tier(Math.min(2, n)); if (n >= 3) sky.setShadowQuality(0); }
 function autoTune(fps) {
-  if (settings.auto === 'off') return;
-  if (fps < 46) { tune.good = 0; if (++tune.slow < 2) return; tune.slow = 0; if (resScale > 0.75 || (tune.tier >= 2 && resScale > 0.55)) { tune.cap = Math.max(0.55, resScale - 0.01); resScale = Math.max(0.55, resScale - (fps < 30 ? 0.25 : 0.13)); resize(); } else if (tune.tier < 2) { tune.tier++; if (composer) composer.tier(tune.tier); } }
-  else { tune.slow = 0; if (fps > 57 && ++tune.good >= 12 && resScale < tune.cap - 0.08) { tune.good = 0; resScale = Math.min(tune.cap, resScale + 0.08); resize(); } }
+  if (settings.auto === 'off') return; const was = resScale, wasT = tune.tier, floor = tune.tier >= 2 ? 0.55 : 0.75;
+  if (fps < 46) {
+    tune.good = 0; if (fps > 30 && ++tune.slow < 2) return; tune.slow = 0;      // really slow: act at once, slightly slow: make sure first
+    if (resScale > floor) { tune.cap = Math.max(0.55, resScale - 0.01); resScale = Math.max(floor, resScale - (fps < 30 ? 0.25 : 0.13)); resize(); } else if (tune.tier < 3) setTier(tune.tier + 1);
+  } else { tune.slow = 0; if (fps > 57 && ++tune.good >= 12 && resScale < tune.cap - 0.08) { tune.good = 0; resScale = Math.min(tune.cap, resScale + 0.08); resize(); } }
+  if (was !== resScale || wasT !== tune.tier) { settings.tuned = { k: tuneKey(), s: +resScale.toFixed(2), t: tune.tier }; save(); }      // start the next race at the speed this device can hold
 }
 
 const start = (data) => {
