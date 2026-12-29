@@ -1,0 +1,1 @@
+{"name": "Fall Line", "short_name": "Fall Line", "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#0e2338", "theme_color": "#0e2338", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
